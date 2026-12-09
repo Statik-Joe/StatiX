@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=ca992f67d3">
+    <link rel="stylesheet" href="tailwind.min.css?v=7920d0798b">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
 </head>
 <body data-modul="4" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
@@ -187,25 +187,9 @@
                 <!-- Statik Canvas mit Sonde -->
                 <div class="relative">
                     <canvas id="statikCanvas" width="900" height="900" data-responsive="1" role="img" aria-describedby="output rechenweg" aria-label="Einfeldträger mit Lasten sowie Querkraft- und Biegemomentdiagrammen. Auflagerkräfte, Querkraft und Moment erscheinen in den Ergebnissen."></canvas>
-                    <!-- Schwebendes Sonden-Overlay für Echtzeit-Werte -->
-                    <div id="sondeTooltip" class="absolute hidden bg-slate-900/95 text-white p-3 rounded-lg text-xs shadow-xl border border-slate-700 pointer-events-none space-y-1.5 w-56 sm:w-64 z-50">
-                        <div class="font-bold border-b border-slate-700 pb-1 flex justify-between">
-                            <span>Sondendaten</span>
-                            <span id="sonde_x" class="text-teal-400">x = 0,00 m</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Querkraft V(x):</span>
-                            <span id="sonde_q" class="font-bold text-sky-400">0,00 kN</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Biegemoment M(x):</span>
-                            <span id="sonde_m" class="font-bold text-amber-400">0,00 kNm</span>
-                        </div>
-                        <div id="sonde_didaktik" class="text-[10px] text-slate-400 italic pt-1 border-t border-slate-800">
-                            Mathematischer Zusammenhang...
-                        </div>
-                    </div>
                 </div>
+                <!-- Sonde: Werte stehen in der Zeichnung über den Diagrammen, hier nur der Hinweis zum Zusammenhang -->
+                <p id="sondeHinweis" class="-mt-4 text-xs text-slate-500 min-h-[2rem]">Mit der Maus über die Zeichnung fahren (oder mit dem Finger tippen): Die Sonde zeigt V(x) und M(x) an dieser Stelle.</p>
 
                 <!-- Erfolgskontrolle: Übungsmodus im Stil der Abschlussprüfung -->
                 <div id="uebung4" class="bg-white p-4 sm:p-6 rounded-2xl border-2 border-dashed border-amber-300 shadow-sm">
@@ -301,7 +285,7 @@
     </div>
 
     <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.11"></script>
+    <script src="version.js?v=3.12"></script>
     <script src="statik-core.js?v=e77eaedd41"></script>
     <script>
         const canvas = document.getElementById('statikCanvas');
@@ -869,7 +853,8 @@
             calculate();
         });
 
-        const tooltip = document.getElementById('sondeTooltip');
+        const sondeHinweis = document.getElementById('sondeHinweis');
+        const SONDE_HINWEIS_LEER = sondeHinweis.textContent;
 
         // Funktion zur Positionsermittlung (Maus und Touch kompatibel)
         function getEventCoords(e) {
@@ -908,13 +893,13 @@
             if (target) {
                 activeDragId = target.id;
                 canvas.style.cursor = 'grabbing';
-                tooltip.classList.add('hidden'); 
+                sondeAus();
                 if (e.cancelable) e.preventDefault();
             }
         }
 
         function moveDrag(e) {
-            if (uebungAktiv()) { tooltip.classList.add('hidden'); return; }   // keine Sonde während der Übung
+            if (uebungAktiv()) return;   // keine Sonde während der Übung
             const coords = getEventCoords(e);
             const kl_active = document.getElementById('enable_kl').checked;
             const kr_active = document.getElementById('enable_kr').checked;
@@ -950,31 +935,6 @@
             } else {
                 lastMouseX = coords.x;
                 calculate();
-
-                const rect = canvas.getBoundingClientRect();
-                tooltip.classList.remove('hidden');
-
-                const tooltipWidth = tooltip.offsetWidth || 256;
-                const tooltipHeight = tooltip.offsetHeight || 120;
-                
-                let leftPos = coords.rawX + 15;
-                let topPos = coords.rawY + 15;
-
-                if (leftPos + tooltipWidth > rect.width) {
-                    leftPos = coords.rawX - tooltipWidth - 15;
-                }
-
-                if (topPos + tooltipHeight > rect.height) {
-                    topPos = coords.rawY - tooltipHeight - 15;
-                }
-
-                leftPos = Math.max(5, leftPos);
-                topPos = Math.max(5, topPos);
-
-                // Position relativ zum umgebenden Container (im Vollbild ist die Zeichnung darin zentriert)
-                const hostRect = canvas.parentElement.getBoundingClientRect();
-                tooltip.style.left = (leftPos + rect.left - hostRect.left) + 'px';
-                tooltip.style.top = (topPos + rect.top - hostRect.top) + 'px';
             }
 
             if (!activeDragId && !e.touches) {
@@ -994,6 +954,42 @@
 
         canvas.addEventListener('mousedown', startDrag);
         canvas.addEventListener('mousemove', moveDrag);
+        // Maus verlässt die Zeichnung: Sonde ausblenden, damit nichts die Linien verdeckt
+        canvas.addEventListener('mouseleave', () => { if (!activeDragId) sondeAus(); });
+
+        function sondeAus() {
+            if (lastMouseX === -1) return;
+            lastMouseX = -1;
+            sondeHinweis.textContent = SONDE_HINWEIS_LEER;
+            calculate();
+        }
+
+        // Beschriftung der Sonde: kleines Schild mit weißem Grund und farbigem Rand.
+        // x wird mittig gesetzt und zwischen minX und maxX gehalten.
+        function sondenSchild(text, x, y, farbe, minX, maxX) {
+            ctx.save();
+            ctx.font = 'bold 12px sans-serif';
+            const b = ctx.measureText(text.replace(/[_{}]/g, '')).width + 14, h = 20;
+            let left = Math.min(Math.max(x - b / 2, minX), maxX - b);
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.strokeStyle = farbe;
+            ctx.lineWidth = 1.5;
+            const r = 6, top = y - h / 2;
+            ctx.beginPath();
+            ctx.moveTo(left + r, top);
+            ctx.arcTo(left + b, top, left + b, top + h, r);
+            ctx.arcTo(left + b, top + h, left, top + h, r);
+            ctx.arcTo(left, top + h, left, top, r);
+            ctx.arcTo(left, top, left + b, top, r);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = farbe;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            fillTextSub(ctx, text, left + 7, y + 1);
+            ctx.restore();
+        }
         window.addEventListener('mouseup', endDrag);
 
         canvas.addEventListener('touchstart', startDrag, { passive: false });
@@ -1384,7 +1380,9 @@
             // Titel links
             ctx.fillStyle = '#0284c7';
             ctx.font = 'bold 14px sans-serif';
-            ctx.fillText('Querkraftverlauf V(x) [kN]', Math.max(10, paddingX - 40), qDiagramY - 120);
+            const titelX = Math.max(10, paddingX - 40);
+            ctx.fillText('Querkraftverlauf V(x) [kN]', titelX, qDiagramY - 120);
+            const qTitelEnde = titelX + ctx.measureText('Querkraftverlauf V(x) [kN]').width;
 
             // Skalierung Querkraftdiagramm bestimmen (max Kraftwert mappen auf 80px Höhe)
             let maxQForScale = 10;
@@ -1436,7 +1434,8 @@
             // Titel links
             ctx.fillStyle = '#ea580c';
             ctx.font = 'bold 14px sans-serif';
-            ctx.fillText('Biegemomentenverlauf M(x) [kNm]', Math.max(10, paddingX - 40), mDiagramY - 120);
+            ctx.fillText('Biegemomentenverlauf M(x) [kNm]', titelX, mDiagramY - 120);
+            const mTitelEnde = titelX + ctx.measureText('Biegemomentenverlauf M(x) [kNm]').width;
 
             // Skalierung Momentenkurve bestimmen
             let maxMForScale = 10;
@@ -1539,21 +1538,30 @@
                 ctx.arc(sPixelX, mDiagramY + values.M * mScaleFactor, 6, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Live-Tooltip HTML befüllen
-                document.getElementById('sonde_x').innerText = `x = ${fmt(sX, 2)} m`;
-                document.getElementById('sonde_q').innerText = `${fmt(values.Q, 2)} kN`;
-                document.getElementById('sonde_m').innerText = `${fmt(values.M, 2)} kNm`;
+                // Werte als Schilder in der Zeichnung: x über den Diagrammen, V und M jeweils in der
+                // Titelzeile des Diagramms. So verdeckt keine Beschriftung die Linien.
+                // Reicht der Platz neben dem Titel nicht (Handy), rückt das Schild eine Zeile tiefer.
+                const rechts = W - 8;
+                sondenSchild(`x = ${fmt(sX, 2)} m`, sPixelX, 285, '#475569', 8, rechts);
+                const schild = (text, titelY, titelEnde, farbe) => {
+                    ctx.font = 'bold 12px sans-serif';
+                    const b = ctx.measureText(text.replace(/[_{}]/g, '')).width + 14;
+                    if (titelEnde + 12 + b <= rechts) sondenSchild(text, sPixelX, titelY - 5, farbe, titelEnde + 12, rechts);
+                    else sondenSchild(text, sPixelX, titelY + 17, farbe, 8, rechts);
+                };
+                schild(`V = ${fmt(values.Q, 2)} kN`, qDiagramY - 120, qTitelEnde, '#0284c7');
+                schild(`M = ${fmt(values.M, 2)} kNm`, mDiagramY - 120, mTitelEnde, '#ea580c');
 
-                // Didaktische Herleitungshilfe live generieren
-                let formulaStr = "Reine Biegespannung vorliegend.";
+                // Didaktischer Hinweis unter der Zeichnung
+                let formulaStr;
                 if (Math.abs(values.Q) < 0.1) {
-                    formulaStr = "Schnittpunkt / Maximum: Die Querkraft V ist hier 0, das Biegemoment erreicht folglich einen Extrempunkt!";
+                    formulaStr = `x = ${fmt(sX, 2)} m: Die Querkraft V ist hier (fast) 0 – das Biegemoment M hat an dieser Stelle einen Extremwert.`;
                 } else if (values.Q > 0) {
-                    formulaStr = "Positive Steigung: Da V(x) > 0, nimmt das Biegemoment in positive x-Richtung linear/parabolisch zu.";
+                    formulaStr = `x = ${fmt(sX, 2)} m: V > 0 – das Biegemoment M nimmt nach rechts zu.`;
                 } else {
-                    formulaStr = "Negative Steigung: Da V(x) < 0, nimmt das Biegemoment ab.";
+                    formulaStr = `x = ${fmt(sX, 2)} m: V < 0 – das Biegemoment M nimmt nach rechts ab.`;
                 }
-                document.getElementById('sonde_didaktik').innerText = formulaStr;
+                sondeHinweis.textContent = formulaStr;
             }
 
             ctx.restore();
@@ -1670,6 +1678,7 @@
             document.getElementById('btnPruefen4').disabled = false;
             sperreEingaben(true);
             lastMouseX = -1;
+            sondeHinweis.textContent = SONDE_HINWEIS_LEER;
             calculate();
         }
 
