@@ -149,7 +149,7 @@
                 <h2 id="titelTeile" class="font-extrabold text-slate-800 text-lg">3. Teilaufgaben</h2>
                 <button id="btnAlleLoesungen" type="button" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition-colors">💡 Alle Lösungen zeigen</button>
             </div>
-            <p class="text-xs text-slate-500 mb-3">Ergebnisse auf 2 Nachkommastellen runden; Rundungstoleranz 2 %, mindestens 0,05. Die Lösung jeder Teilaufgabe lässt sich einzeln aufdecken – praktisch fürs Besprechen im Plenum.</p>
+            <p class="text-xs text-slate-500 mb-3">Die Aufgaben sind wie in der Abschlussprüfung mit Operatoren formuliert; unter jeder Aufgabe steht, was der Operator verlangt (Operatorenliste des Hessischen Kultusministeriums für Bautechnik, Stand August 2024). Ergebnisse auf 2 Nachkommastellen runden; Rundungstoleranz 2 %, mindestens 0,05. Die Lösung jeder Teilaufgabe lässt sich einzeln aufdecken – praktisch fürs Besprechen im Plenum.</p>
             <div id="teilaufgaben" class="space-y-4"></div>
 
             <div class="mt-4 flex flex-col sm:flex-row gap-2">
@@ -258,8 +258,27 @@
                 '<p class="text-xs text-slate-500 mt-1">Auszug aus DIN EN 1991-1-1/NA, Tabelle 6.1DE und 6.3.1.2(8) – bitte mit dem Tabellenbuch aus dem Unterricht vergleichen.</p>';
         }
 
+        // ================= Operatoren =================
+        // Wortlaut (Definition, Anforderungsbereich) aus: Hessisches Ministerium für Kultus, Bildung und Chancen,
+        // „Operatoren in den Fächern Bautechnik, Elektrotechnik, Informationstechnik, Maschinenbautechnik,
+        // Medienproduktionstechnik“, Abschlussprüfung Fachoberschule 2025, Stand August 2024.
+        const OPERATOREN = {
+            ermitteln: { name: 'ermitteln', afb: 'II', def: 'einen Zusammenhang oder eine Lösung finden und das Ergebnis formulieren' },
+            berechnen: { name: 'berechnen/bestimmen', afb: 'i. d. R. I–II', def: 'Ergebnisse von einem Ansatz ausgehend durch Rechenoperationen oder grafische Lösungsmethoden gewinnen' },
+            freimachen: { name: 'freimachen/freischneiden', afb: 'II–III', def: 'schematisiertes Darstellen eines Körpers/geschnittenen Körpers mit den angreifenden/auftretenden Kräften und Momenten' },
+            zeichnen: { name: 'zeichnen/zeichnerisch darstellen', afb: 'I–II', def: 'einen technischen oder gestalterischen Sachverhalt mit fachüblichen Mitteln unter Einhaltung der genormten Symbole darstellen' },
+            skizzieren: { name: 'skizzieren', afb: 'II', def: 'Sachverhalte, Strukturen oder Ergebnisse auf das Wesentliche reduzieren und diese grafisch oder als Text übersichtlich darstellen' }
+        };
+        function operatorText(schluessel) {
+            return schluessel.map(k => {
+                const o = OPERATOREN[k];
+                return `<p class="text-xs text-slate-500 mt-1"><span class="font-bold text-fuchsia-800">${o.name}</span> (AFB ${o.afb}): ${o.def}</p>`;
+            }).join('');
+        }
+
         // ================= Teilaufgaben =================
-        // Jede Teilaufgabe: Frage, Eingabefelder (mit richtigem Wert) und Lösungsweg (HTML)
+        // Jede Teilaufgabe: Frage (mit Operatoren wie in der Abschlussprüfung), Eingabefelder (mit richtigem Wert),
+        // Lösungsweg (HTML) und optional eine Zeichnung zur Lösung ('frei' = Freikörperbild, 'verlauf' = V und M)
         function feld(id, name, einheit, soll) { return { id, name, einheit, soll }; }
 
         function erstelleTeile(a) {
@@ -267,16 +286,19 @@
             const liste = [];
             const decke = istDecke(a);
             const traegerName = a.art === 'holz' ? 'einen Balken' : 'den Unterzug';
+            const traegerGenitiv = a.art === 'holz' ? 'des Balkens' : 'des Unterzugs';
             if (decke) {
                 liste.push({
                     titel: 'Lastannahme',
-                    frage: `Ermittle die charakteristischen Flächenlasten ${N.gk} (Eigengewicht${a.art === 'holz' ? ' einschließlich Balken' : ''}) und ${N.qk} (Nutzlast mit Trennwandzuschlag).`,
+                    frage: `Ermitteln Sie die charakteristischen Flächenlasten ${N.gk} (Eigengewicht${a.art === 'holz' ? ' einschließlich der Balken' : ''}) und ${N.qk} (Nutzlast einschließlich Trennwandzuschlag).`,
+                    operatoren: ['ermitteln'],
                     felder: [feld('gk', N.gk, 'kN/m²', L.gk), feld('qk', N.qk, 'kN/m²', L.qk)],
                     loesung: () => loesungLastannahme(a)
                 });
                 liste.push({
                     titel: 'Bemessungswerte',
-                    frage: `Berechne die Bemessungswerte ${N.gd} und ${N.qd} als Streckenlast auf ${traegerName} und ${N.Ed} = ${N.gd} + ${N.qd} (γ<sub>G</sub> = 1,35, γ<sub>Q</sub> = 1,5).`,
+                    frage: `Berechnen Sie die Bemessungswerte ${N.gd} und ${N.qd} als Streckenlast auf ${traegerName} sowie die Bemessungslast ${N.Ed} = ${N.gd} + ${N.qd} (γ<sub>G</sub> = 1,35; γ<sub>Q</sub> = 1,5).`,
+                    operatoren: ['berechnen'],
                     felder: [feld('gd', N.gd, 'kN/m', L.gd), feld('qd', N.qd, 'kN/m', L.qd), feld('Ed', N.Ed, 'kN/m', L.gd + L.qd)],
                     loesung: () => loesungBemessung(a)
                 });
@@ -284,7 +306,8 @@
             if (a.stuetzweite) {
                 liste.push({
                     titel: 'Wirksame Stützweite',
-                    frage: `Bestimme die wirksame Stützweite ${N.leff}${a.teil === 'komplett' ? ` von ${traegerName}` : ''}.`,
+                    frage: `Bestimmen Sie die wirksame Stützweite ${N.leff}${a.teil === 'komplett' ? ` ${traegerGenitiv}` : ''}.`,
+                    operatoren: ['berechnen'],
                     felder: [feld('leff', N.leff, 'm', L.leff)],
                     loesung: () => loesungStuetzweite(a)
                 });
@@ -292,30 +315,36 @@
             if (a.teil === 'komplett') {
                 liste.push({
                     titel: 'Auflagerkräfte',
-                    frage: `Berechne die Auflagerkräfte ${N.A} und ${N.B}.`,
+                    frage: `Machen Sie ${a.art === 'holz' ? 'den Balken' : 'den Unterzug'} frei und berechnen Sie die Auflagerkräfte ${N.A} und ${N.B}.`,
+                    operatoren: ['freimachen', 'berechnen'],
                     felder: [feld('A', N.A, 'kN', L.A), feld('B', N.B, 'kN', L.B)],
-                    loesung: () => loesungAuflagerSymmetrisch(a)
+                    loesung: () => loesungAuflagerSymmetrisch(a),
+                    zeichnung: 'frei'
                 });
                 liste.push({
                     titel: 'Schnittgrößen',
-                    frage: `Berechne die größte Querkraft ${N.V} und das größte Biegemoment ${N.M}.`,
+                    frage: `Ermitteln Sie die maximale Querkraft ${N.V} und das maximale Biegemoment ${N.M}.`,
+                    operatoren: ['ermitteln'],
                     felder: [feld('V', N.V, 'kN', L.V), feld('M', N.M, 'kNm', L.MF)],
                     loesung: () => loesungSchnittSymmetrisch(a)
                 });
                 liste.push({
-                    titel: 'Verläufe',
-                    frage: 'Skizziere den Querkraft- und den Momentenverlauf und trage die Werte an den markanten Stellen ein.',
+                    titel: 'Querkraft- und Momentenverlauf',
+                    frage: 'Stellen Sie den Querkraft- und Momentenverlauf zeichnerisch maßstäblich dar. Tragen Sie die Werte an den markanten Stellen ein.',
+                    operatoren: ['zeichnen'],
                     felder: [],
-                    loesung: () => '<p>Vergleiche deine Skizze mit der Zeichnung: Unter einer Gleichlast verläuft V als schräge Gerade und M als Parabel; M ist dort am größten, wo V = 0 ist.</p>',
-                    diagramm: true
+                    loesung: () => '<p>Vergleiche deine Zeichnung mit der Lösung: Unter einer Gleichlast verläuft V als schräge Gerade und M als Parabel; M ist dort am größten, wo V = 0 ist. „Maßstäblich“ heißt: Längen und Werte in einem gewählten Maßstab, zum Beispiel 1 cm ≙ 1 m und eine runde Zahl von kN bzw. kNm je cm.</p>',
+                    zeichnung: 'verlauf'
                 });
             }
             if (a.teil === 'auflager' || a.teil === 'schnittgroessen') {
                 liste.push({
                     titel: 'Auflagerkräfte',
-                    frage: `Berechne die Auflagerkräfte ${N.A} und ${N.B}.`,
+                    frage: `Machen Sie den Träger frei und berechnen Sie die Auflagerkräfte ${N.A} und ${N.B}.`,
+                    operatoren: ['freimachen', 'berechnen'],
                     felder: [feld('A', N.A, 'kN', L.A), feld('B', N.B, 'kN', L.B)],
-                    loesung: () => loesungAuflager(a)
+                    loesung: () => loesungAuflager(a),
+                    zeichnung: 'frei'
                 });
             }
             if (a.teil === 'schnittgroessen') {
@@ -325,20 +354,22 @@
                 const kragarm = L.MA !== undefined || L.MB !== undefined;
                 liste.push({
                     titel: 'Schnittgrößen',
-                    frage: `Berechne die größte Querkraft ${N.V} (Betrag), die Stelle x₀ mit V = 0 (von A aus) und das Feldmoment ${N.MF}` +
-                        (kragarm ? ` sowie das Stützmoment ${L.MA !== undefined ? N.MA : N.MB} (mit Vorzeichen).` : '.'),
+                    frage: `Ermitteln Sie den Betrag der maximalen Querkraft ${N.V}, die Stelle x₀ mit V = 0 (von A aus) und das maximale Feldmoment ${N.MF}` +
+                        (kragarm ? ` sowie das Stützmoment ${L.MA !== undefined ? N.MA : N.MB} mit Vorzeichen.` : '.'),
+                    operatoren: ['ermitteln'],
                     felder,
                     loesung: () => loesungSchnitt(a),
-                    diagramm: true
+                    zeichnung: 'verlauf'
                 });
             }
             if (a.teil === 'verlauf') {
                 liste.push({
-                    titel: 'V- und M-Verlauf',
-                    frage: 'Berechne die Auflagerkräfte und skizziere den Querkraft- und den Momentenverlauf. Trage die Werte an den markanten Stellen ein (Auflager, Einzellasten, Stelle mit V = 0, Kragarmende).',
+                    titel: 'Querkraft- und Momentenverlauf',
+                    frage: 'Berechnen Sie die Auflagerkräfte und skizzieren Sie den Querkraft- und den Momentenverlauf. Tragen Sie die Werte an den markanten Stellen ein (Auflager, Einzellasten, Stelle mit V = 0, Kragarmende).',
+                    operatoren: ['berechnen', 'skizzieren'],
                     felder: [],
-                    loesung: () => loesungAuflager(a) + loesungSchnitt(a),
-                    diagramm: true,
+                    loesung: () => loesungAuflager(a, false) + loesungSchnitt(a),
+                    zeichnung: 'verlauf',
                     selbst: true
                 });
             }
@@ -395,9 +426,10 @@
                 `${N.leff} = 1,05 · ${N.ln} = ${zw(1.05 * sw.ln, 4)} m.</p>`;
         }
 
+const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflagerkräfte ersetzt – am Festlager A ${N.A} und ${sub('A', 'Ed,H')}, am Loslager B nur ${N.B}. ΣF<sub>x</sub> = 0: ${sub('A', 'Ed,H')} = 0, weil keine waagerechten Lasten wirken.`);
         function loesungAuflagerSymmetrisch(a) {
             const Ed = a.loesung.Ed, l = a.loesung.leff;
-            return zeile(`Gleichlast über die ganze Stützweite, symmetrisch: Jedes Auflager trägt die Hälfte der Gesamtlast ${N.Ed} · ${N.leff}.`) +
+            return FREIMACHEN() + zeile(`Gleichlast über die ganze Stützweite, symmetrisch: Jedes Auflager trägt die Hälfte der Gesamtlast ${N.Ed} · ${N.leff}.`) +
                 ergebnis(`${N.A} = ${N.B} = ${N.Ed} · ${N.leff} / 2 = ${zw(Ed)} · ${zw(l, 4)} / 2 = ${f2(a.loesung.A)} kN`) +
                 zeile(`Kontrolle ΣF<sub>z</sub> = 0: ${N.A} + ${N.B} = ${zw(2 * a.loesung.A)} kN = ${zw(Ed)} · ${zw(l, 4)} ✓`);
         }
@@ -414,7 +446,7 @@
         function rechenweg(a) { return rechenwegEinfeldtraeger({ L: a.system.L, pointLoads: a.system.pointLoads, udls: a.system.udls }); }
         function resName(a, t) { return t.art === 'F' ? lastName(a, t.index) : sub('F', 'q'); }
 
-        function loesungAuflager(a) {
+        function loesungAuflager(a, mitFreimachen) {
             const rw = rechenweg(a), L = a.system.L;
             const lasten = rw.lasten.map(t => t.art === 'F'
                 ? `${resName(a, t)} = ${zw(t.R, 2)} kN bei x = ${zw(t.xs)} m`
@@ -424,7 +456,7 @@
                 return { text: terme.map(t => `${z(t.R)} · ${z(arm(t))}`).join(' + ') || '0', wert: terme.reduce((s, t) => s + t.R * arm(t), 0) };
             };
             const umB = summe(t => L - t.xs), umA = summe(t => t.xs);
-            return zeile('Lasten als Resultierende (x von Auflager A aus, links von A negativ):') +
+            return (mitFreimachen === false ? '' : FREIMACHEN()) + zeile('Lasten als Resultierende (x von Auflager A aus, links von A negativ):') +
                 `<div class="pl-3 space-y-0.5">${lasten.map(t => `<p>${t}</p>`).join('')}</div>` +
                 zeile(`ΣM um B = 0: ${N.A} · L = Σ F · (L − x)`) +
                 zeile(`${N.A} · ${zw(L)} = ${umB.text} = ${zw(umB.wert)} kNm`) +
@@ -518,7 +550,8 @@
             document.getElementById('teilaufgaben').innerHTML = teile.map((t, i) => `
                 <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm" data-teilnr="${i}">
                     <p class="font-bold text-slate-800">${buchstabe(i)}) ${t.titel}</p>
-                    <p class="text-sm text-slate-600 mt-1">${t.frage}</p>
+                    <p class="text-sm text-slate-700 mt-1">${t.frage}</p>
+                    ${operatorText(t.operatoren || [])}
                     ${t.felder.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">${t.felder.map(f => `
                         <div class="flex items-center gap-2">
                             <label for="in_${f.id}" class="w-16 shrink-0 text-sm font-semibold text-slate-700">${f.name} =</label>
@@ -528,8 +561,9 @@
                         </div>`).join('')}</div>` : ''}
                     <button type="button" class="pa-btn-loesung mt-3 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors" data-teilnr="${i}" aria-expanded="false">💡 Lösung ${buchstabe(i)}) zeigen</button>
                     <div class="pa-loesung hidden mt-3 bg-fuchsia-50/40 rounded-r-lg p-3 text-sm text-slate-700 space-y-1" id="loesung_${i}">
+                        ${t.zeichnung === 'frei' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="210" data-responsive="1" role="img" aria-label="Freigemachter Träger: Lasten und Auflagerkräfte als Pfeile, Auflager durch die Kräfte ersetzt"></canvas><figcaption class="text-xs text-slate-500 mt-1">Freikörperbild: Die Auflager sind durch die Auflagerkräfte ersetzt (Richtung angenommen).</figcaption></figure>` : ''}
                         ${t.loesung()}
-                        ${t.diagramm ? `<figure class="pa-figur mt-2"><canvas id="verlauf_${i}" width="900" height="520" data-responsive="1" role="img" aria-label="Träger mit Lasten, Querkraftverlauf V und Momentenverlauf M mit den Werten an den markanten Stellen"></canvas></figure>` : ''}
+                        ${t.zeichnung === 'verlauf' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="520" data-responsive="1" role="img" aria-label="Träger mit Lasten, Querkraftverlauf V und Momentenverlauf M mit den Werten an den markanten Stellen"></canvas></figure>` : ''}
                         ${t.selbst ? `<div class="pt-2 border-t border-fuchsia-100 mt-2"><p class="font-semibold">Wie gut passt deine Skizze?</p>
                             <div class="flex flex-wrap gap-2 mt-1">
                                 <button type="button" class="pa-selbst text-sm font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-3 py-1.5 rounded-lg disabled:opacity-40" data-wert="2">✅ stimmt</button>
@@ -560,10 +594,13 @@
             knopf.setAttribute('aria-expanded', an ? 'true' : 'false');
             knopf.textContent = an ? `🙈 Lösung ${buchstabe}) ausblenden` : `💡 Lösung ${buchstabe}) zeigen`;
             if (an && !geprueft) vorherGezeigt[i] = true;
-            if (an && teile[i].diagramm) {
-                const canvas = document.getElementById('verlauf_' + i);
+            const art = teile[i].zeichnung;
+            if (an && art) {
+                const canvas = document.getElementById('zeichnung_' + i);
                 if (!verlaufZeichnungen[i]) {
-                    verlaufZeichnungen[i] = responsiveCanvas(canvas, () => VERLAUF_OBEN + 130 + 52 + 140 + 22, (ctx, W, H) => zeichneVerlauf(ctx, W, H, aufgabe));
+                    verlaufZeichnungen[i] = art === 'frei'
+                        ? responsiveCanvas(canvas, () => SYSTEM_Y + 118, (ctx, W, H) => zeichneFreikoerper(ctx, W, H, aufgabe))
+                        : responsiveCanvas(canvas, () => VERLAUF_OBEN + 130 + 52 + 140 + 22, (ctx, W, H) => zeichneVerlauf(ctx, W, H, aufgabe));
                 }
                 verlaufZeichnungen[i].zeichne();
             }
@@ -677,13 +714,26 @@
         });
 
         // ================= Zeichnungen =================
-        const FARBE = { traeger: '#334155', last: '#dc2626', V: '#0284c7', M: '#ea580c', mass: '#64748b', text: '#334155' };
+        const FARBE = { traeger: '#334155', last: '#dc2626', auflager: '#15803d', V: '#0284c7', M: '#ea580c', mass: '#64748b', text: '#334155' };
 
         function pfeil(ctx, x, y1, y2, farbe, breite) {
             ctx.save();
             ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = breite || 2;
             ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2 - 7); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(x - 5, y2 - 8); ctx.lineTo(x + 5, y2 - 8); ctx.lineTo(x, y2); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+
+        // Pfeil in beliebiger Richtung von (x1, y1) nach (x2, y2), Spitze bei (x2, y2)
+        function pfeilVon(ctx, x1, y1, x2, y2, farbe, breite) {
+            const w = Math.atan2(y2 - y1, x2 - x1), k = 9;
+            ctx.save();
+            ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = breite || 2;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(w) * (k - 1), y2 - Math.sin(w) * (k - 1)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - k * Math.cos(w) + 5 * Math.sin(w), y2 - k * Math.sin(w) - 5 * Math.cos(w));
+            ctx.lineTo(x2 - k * Math.cos(w) - 5 * Math.sin(w), y2 - k * Math.sin(w) + 5 * Math.cos(w));
+            ctx.closePath(); ctx.fill();
             ctx.restore();
         }
 
@@ -769,7 +819,7 @@
         function zeichneSystem(ctx, W, a, opt) {
             const s = a.system;
             const xmin = -s.L_kl, xmax = s.L + s.L_kr;
-            const rand = 40;
+            const rand = opt.frei ? 64 : 40;   // freigemacht: Platz für den waagerechten Pfeil A_Ed,H
             const px = x => rand + (x - xmin) / (xmax - xmin) * (W - 2 * rand);
             const y = opt.y;
             // Gleichlast
@@ -804,12 +854,26 @@
             // Träger
             ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 5; ctx.lineCap = 'round';
             ctx.beginPath(); ctx.moveTo(px(xmin), y); ctx.lineTo(px(xmax), y); ctx.stroke(); ctx.lineCap = 'butt';
-            drawSupport(ctx, px(0), y + 3, 'fest');
-            drawSupport(ctx, px(s.L), y + 3, 'los');
-            ctx.fillStyle = FARBE.text; ctx.font = 'bold 13px sans-serif'; ctx.textBaseline = 'middle';
-            ctx.textAlign = 'right'; ctx.fillText('A', px(0) - 18, y + 16);
-            ctx.textAlign = 'left'; ctx.fillText('B', px(s.L) + 18, y + 16);
             let yM = y + 52;
+            if (opt.frei) {
+                // Freikörperbild: Auflager durch die Auflagerkräfte ersetzt (Festlager A: senkrecht und waagerecht)
+                const farbe = FARBE.auflager;
+                pfeilVon(ctx, px(0), y + 54, px(0), y + 5, farbe, 2.5);
+                pfeilVon(ctx, px(0) - 48, y + 12, px(0) - 4, y + 12, farbe, 2.5);
+                pfeilVon(ctx, px(s.L), y + 54, px(s.L), y + 5, farbe, 2.5);
+                ctx.fillStyle = farbe; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
+                ctx.textAlign = 'left'; fillTextSub(ctx, 'A_{Ed,V}', px(0) + 6, y + 36);
+                ctx.textAlign = 'right'; fillTextSub(ctx, 'A_{Ed,H}', px(0) - 6, y + 18);
+                ctx.textAlign = px(s.L) + 62 > W ? 'right' : 'left';
+                fillTextSub(ctx, 'B_{Ed,V}', px(s.L) + (ctx.textAlign === 'right' ? -6 : 6), y + 36);
+                yM = y + 74;
+            } else {
+                drawSupport(ctx, px(0), y + 3, 'fest');
+                drawSupport(ctx, px(s.L), y + 3, 'los');
+                ctx.fillStyle = FARBE.text; ctx.font = 'bold 13px sans-serif'; ctx.textBaseline = 'middle';
+                ctx.textAlign = 'right'; ctx.fillText('A', px(0) - 18, y + 16);
+                ctx.textAlign = 'left'; ctx.fillText('B', px(s.L) + 18, y + 16);
+            }
             if (opt.mitWerten) {
                 // Auflagerkräfte unter den Auflagern; passen beide nicht nebeneinander, steht B eine Zeile tiefer
                 const tr = a.traeger;
@@ -835,6 +899,11 @@
             }
             if (stellen.length > 3 || s.L_kl > 0 || s.L_kr > 0) masslinie(ctx, px(0), px(s.L), yM + 22, `L = ${f2(s.L)} m`);
             return px;
+        }
+
+        // Lösung zum Freimachen: Träger mit Lasten, Auflager durch Auflagerkräfte ersetzt
+        function zeichneFreikoerper(ctx, W, H, a) {
+            zeichneSystem(ctx, W, a, { y: SYSTEM_Y, frei: true });
         }
 
         // Lösung: System, Querkraft- und Momentenverlauf mit Werten an den markanten Stellen
