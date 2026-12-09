@@ -27,7 +27,7 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 
 - [x] **12 · Modul 4, Übung:** Aufgaben „zwei Einzellasten“ mit V = 0 zwischen den Lasten werden verworfen (x₀ nicht eindeutig), Test mit 300 Aufgaben – Modul 4 Version 1.20 / Labor 3.11
 - [x] **13 · Modul 6:** Nachweis mit den angezeigten, auf 2 Stellen gerundeten Werten („14,77 ≤ 14,77“ ist erfüllt), Ausnutzungsgrad passend dazu (`spannungsnachweis`); Übungsaufgaben mit 97–103 % Ausnutzung werden verworfen (`uebungsmomentSpannung`) – Modul 6 Version 1.14 / Labor 3.11
-- [ ] **14 · alle Module:** Toleranzen vereinheitlichen und überall `pruefeWert()` verwenden – *Rückfrage offen: gewünschte Werte*
+- [ ] **14 · alle Module:** Toleranzen vereinheitlichen und überall `pruefeWert()` verwenden – Standard 2 %, mindestens 0,05 (bestätigt am 09.12.2026); *Rückfrage offen: Modul 1 erlaubt bisher 3 %, mindestens 1,5 kN bzw. 1,5° (Ablesen aus der Zeichnung), Modul 2 mindestens 0,15 m (Nachbarwert im 0,1-m-Raster zählt mit) – Ausnahmen beibehalten?*
 - [x] **15 · Modul 1 und 4:** unterschiedliche Winkeldefinition in README und in beiden Modulen erklärt; Modul 1 bestimmt φ im Rechenweg über Hilfswinkel und Quadrant (`winkelAusKomponenten`) – Modul 1 Version 1.13, Modul 4 Version 1.20 / Labor 3.11
 - [x] **16 · Modul 4 und 5:** alte Bezeichnungen bereinigt (V(x) statt Q(x) in Teil B und im Protokoll, PNG-Dateiname `modul4_…`) – Modul 5 Version 1.14 / Labor 3.11
 - [x] **17 · Modul 5:** V-Linie am rechten Ende (Kragarmspitze oder Auflager B) senkrecht zur Nulllinie geschlossen – Modul 5 Version 1.14 / Labor 3.11
@@ -42,12 +42,20 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 
 ## Geplant
 
-- [ ] **Schneelast für Dächer (Modul 3)** – s = μ · s_k nach DIN EN 1991-1-3 mit NA: Schneelastzone, Geländehöhe, Formbeiwert für Flachdach; Übergabe als zusätzliche Streckenlast an Modul 4
-- [ ] **Bemessung (Modul 6)** – W_erf = M_Ed / f_d berechnen (bzw. M / σ_zul im alten Verfahren) und ein passendes Profil aus einer Tabelle wählen (Holzbalken b × h, IPE/HEA)
+Reihenfolge nach Absprache vom 09.12.2026: Prüfungsrelevantes zuerst.
+
+- [ ] **1 · Übungsaufgabengenerator im Stil der Abschlussprüfung** (FOS 12, Hessen) – Auswahl, was geübt wird (etwa 3–6 Teile): komplette Aufgabe, nur Lastannahme (g_k, q_k → g_d, q_d), nur wirksame Stützweite l_eff, nur Schnittgrößen (Auflagerkräfte, V, M, x₀) usw. Daraus entsteht eine zufällige Prüfungsaufgabe mit eigenen Werten (wie Prüfung 2026, Vorschlag A und B), Lösung und Lösungsweg lassen sich einblenden, Protokoll wie in den übrigen Übungen. Jede Aufgabe hat einen kurzen Aufgabencode, aus dem sie sich genau wiederherstellen lässt (Grundlage für Punkt 2). Ersetzt den bisher geplanten „Prüfungstrainer“; Punkte je Teilaufgabe und Zeitvorgabe optional. Grundlage: alte Prüfungen, die die Lehrkraft bereitstellt – *Rückfragen offen: Rechenregel für l_eff, Liste der Teile, eigenes Modul (Modul 8 = Labor 4.0)?*
+- [ ] **2 · Gleiche Aufgabe für die ganze Klasse** – Link und QR-Code mit dem Aufgabencode für das Plenum: Alle rechnen dieselben Werte, Vergleich der Lösungen. Der QR-Code wird ohne Internet im Browser erzeugt (kleine Bibliothek im Paket) und führt zur Fassung auf GitHub Pages; in der Offline-Fassung lässt sich der Aufgabencode auch eintippen
+- [ ] **3 · Formelsammlung zum Ausdrucken** – Vorzeichen, Einheiten, Bemessungswerte, Auflagerkräfte, Schnittgrößen, Querschnittswerte und Tabellenbeiwerte, genau so, wie die Module rechnen
+- [ ] **4 · Selbstlernpfad: Schnittgrößen von Hand berechnen** – Schritt für Schritt wie in Modul 7: Freischneiden, Auflagerkräfte aus ΣM = 0 und ΣF_z = 0, Querkraft- und Momentenverlauf (V und M) an Schnittstellen bestimmen, max M bei V = 0, Kontrolle; mit Grafiken und Übungen zur Selbstkontrolle (baut auf dem Rechenweg mit Zahlen aus Modul 4 auf)
+- [ ] **5 · Typische Fehler gezielt zurückmelden** – statt nur ❌ ein Hinweis wie „A und B vertauscht?“, „N statt kN?“, „Vorzeichen?“ oder „q · L statt q · L² / 8?“ in allen Übungen (Modul 3 erkennt schon „Dicke in cm statt m“)
 - [ ] **Zusammengesetzte Querschnitte** – Schwerpunkt, Trägheitsmoment I und Widerstandsmoment W für T- und U-Profile
 - [ ] **Schwierigkeitsstufen in Modul 5** – von leicht bis schwer
-- [ ] **Prüfungstrainer** – Aufgaben im Stil der Abschlussprüfung (FOS 12, Hessen): Lastannahme → Bemessungswerte → Schnittgrößen als zusammenhängende Aufgabe (wie Prüfung 2026, Vorschlag A und B; ein Spannungsnachweis kam dort nicht vor), zufällige Werte, Punkte je Teilaufgabe, Zeitvorgabe, aufdeckbarer Lösungsweg und Protokoll. Grundlage: alte Prüfungen, die die Lehrkraft bereitstellt (Aufgaben werden mit eigenen Werten neu formuliert)
-- [ ] **Selbstlernpfad: Schnittgrößen von Hand berechnen** – Schritt für Schritt wie in Modul 7: Freischneiden, Auflagerkräfte aus ΣM = 0 und ΣF_z = 0, Querkraft- und Momentenverlauf (V und M) an Schnittstellen bestimmen, max M bei V = 0, Kontrolle; mit Grafiken und Übungen zur Selbstkontrolle
+
+### Optional (nicht prüfungsrelevant)
+
+- [ ] **Schneelast für Dächer (Modul 3)** – s = μ · s_k nach DIN EN 1991-1-3 mit NA: Schneelastzone, Geländehöhe, Formbeiwert für Flachdach; Übergabe als zusätzliche Streckenlast an Modul 4
+- [ ] **Bemessung (Modul 6)** – W_erf = M_Ed / f_d berechnen (bzw. M / σ_zul im alten Verfahren) und ein passendes Profil aus einer Tabelle wählen (Holzbalken b × h, IPE/HEA)
 
 ## Später
 
