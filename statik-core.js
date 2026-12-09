@@ -58,6 +58,19 @@ function addiereKraefte(F1, alpha1, F2, alpha2) {
     return { f1x, f1y, f2x, f2y, frx, fry, fr: Math.hypot(frx, fry), ang };
 }
 
+// Wirkungswinkel φ (0° … 360°, gegen den Uhrzeigersinn ab der positiven x-Achse) so, wie man ihn von Hand
+// bestimmt: Hilfswinkel φ′ = arctan(|F_y| / |F_x|) zur x-Achse, dann je nach Quadrant
+// I: φ = φ′, II: φ = 180° − φ′, III: φ = 180° + φ′, IV: φ = 360° − φ′.
+// Rückgabe { hilfswinkel, quadrant (1 … 4), phi } oder null, wenn F_x = F_y = 0 (keine Richtung).
+function winkelAusKomponenten(fx, fy) {
+    if (Math.hypot(fx, fy) < 1e-12) return null;
+    const h = Math.atan2(Math.abs(fy), Math.abs(fx)) * 180 / Math.PI;
+    if (fx >= 0 && fy >= 0) return { hilfswinkel: h, quadrant: 1, phi: h };
+    if (fx < 0 && fy >= 0) return { hilfswinkel: h, quadrant: 2, phi: 180 - h };
+    if (fx < 0) return { hilfswinkel: h, quadrant: 3, phi: 180 + h };
+    return { hilfswinkel: h, quadrant: 4, phi: 360 - h };
+}
+
 // Schräge Last F [kN] auf einer waagerechten Fläche, β [°] = Winkel zur Flächennormalen (Senkrechten).
 // F_y = F · cos β (senkrecht auf die Fläche), F_x = F · sin β (waagerecht)
 function zerlegeSchraegeLast(F, beta) {
@@ -131,6 +144,36 @@ function querschnittswerte(typ, m) {
 // σ [N/mm²] = M / W mit M in kNm und W in cm³: 1 kNm = 10⁶ Nmm, 1 cm³ = 10³ mm³ → σ = 1000 · M / W
 function biegespannung(M, W) {
     return W > 0 ? 1000 * M / W : 0;
+}
+
+// Nachweis σ ≤ Grenzwert (f_d bzw. σ_zul) mit den angezeigten, auf 2 Nachkommastellen gerundeten Werten,
+// wie beim Rechnen von Hand: „14,77 N/mm² ≤ 14,77 N/mm²“ ist erfüllt. So passen Vergleich, Ausnutzungsgrad
+// und Ergebnis immer zusammen. Ausnutzung in % aus den gerundeten Werten.
+function spannungsnachweis(sigma, grenz) {
+    const r2 = v => Math.sign(v) * Math.round(Math.abs(v) * 100 * (1 + 1e-12)) / 100;   // wie fmt(v, 2) in labor.js
+    const sigmaR = r2(sigma);
+    const grenzR = r2(grenz);
+    return {
+        sigma: sigmaR,
+        grenz: grenzR,
+        erfuellt: sigmaR <= grenzR,
+        ausnutzung: grenzR > 0 ? sigmaR / grenzR * 100 : 0
+    };
+}
+
+// Übungsmoment für Modul 6 [kNm, auf 0,5 kNm gerundet]: Ausnutzung zufällig zwischen etwa 40 % und 160 %,
+// der Nachweis ist also mal erfüllt, mal nicht. Aufgaben mit 97 … 103 % Ausnutzung werden verworfen: Dort
+// könnte schon die erlaubte Rundungstoleranz (2 %) bei σ oder f_d das Ergebnis des Nachweises umdrehen.
+// rnd: Zufallsfunktion wie Math.random (für Tests austauschbar).
+function uebungsmomentSpannung(W, grenz, rnd) {
+    const zufall = rnd || Math.random;
+    let M = 0.5;
+    for (let versuch = 0; versuch < 100; versuch++) {
+        M = Math.max(0.5, Math.round((0.4 + zufall() * 1.2) * grenz * W / 1000 * 2) / 2);
+        const eta = spannungsnachweis(biegespannung(M, W), grenz).ausnutzung;
+        if (eta < 97 || eta > 103) return M;
+    }
+    return M;
 }
 
 // Bemessung nach Eurocode (Modul 6, Standard wie in der Abschlussprüfung): σ_Ed = M_Ed / W ≤ f_d
@@ -539,7 +582,9 @@ function feldmomentBeiVNull(traeger, L) {
     for (let i = 0; i < stellen.length - 1; i++) {
         const a = stellen[i], b = stellen[i + 1];
         const va = V(a + d), vb = V(b - d);
-        if (va > 1e-9 && vb < -1e-9) nimm(a + va / (va - vb) * (b - a));            // Nulldurchgang im Abschnitt
+        // Nulldurchgang im Abschnitt: V ist dort linear, die Gerade durch (a + d, va) und (b − d, vb)
+        // liefert x₀ exakt (ohne den Versatz d wäre x₀ um etwa 10⁻⁷ m verschoben)
+        if (va > 1e-9 && vb < -1e-9) nimm(a + d + va / (va - vb) * (b - a - 2 * d));
         if (i > 0 && V(a - d) > 1e-9 && va <= 1e-9) nimm(a);                          // Sprung über null an einer Einzellast
     }
     return best;
@@ -560,6 +605,123 @@ function momenteEinfeldtraeger(traeger, L, xmin, xmax) {
     };
 }
 
+// Rechenweg mit Zahlen für den Einfeldträger mit Kragarmen (Modul 4, freies Rechnen) – so, wie man ihn
+// von Hand aufschreibt. system wie bei berechneTraeger: { L, pointLoads: [{ F, x }], udls: [{ q, start, end }] }
+// mit den senkrechten Lastanteilen (nach unten positiv). Rückgabe:
+//   lasten:  Resultierende { art: 'F' | 'q', index, R, xs, q?, l? } (index = Stelle in pointLoads bzw. udls)
+//   A, B, summe: Auflagerkräfte aus ΣM um B (A · L = Σ R · (L − xs)) und ΣM um A (B · L = Σ R · xs), Lastsumme
+//   feld:    null (V wechselt im Feld nicht von + nach −) oder { x0, M, art, … }:
+//            art 'strecke': V(x) = Vs − qAbschnitt · (x − s) = 0 im Abschnitt s … e, vTerme = Anteile von V(s)
+//            art 'sprung':  V springt an einer Einzellast bei x0 von Vlinks (> 0) auf Vrechts (≤ 0)
+//            mTerme: Momentenanteile aller Kräfte links von x0 { art, index, R, arm, l?, beitrag }, M = Σ beitrag
+//   MA, MB:  Stützmomente aus den Lasten auf dem linken bzw. rechten Kragarm { M, terme } (beitrag = −R · arm)
+// Terme: art 'A' = Auflagerkraft A, 'F' = Einzellast, 'q' = (Teil einer) Streckenlast mit Länge l.
+function rechenwegEinfeldtraeger(system) {
+    const L = system.L;
+    const pointLoads = system.pointLoads || [];
+    const udls = (system.udls || [])
+        .map((u, index) => Object.assign({}, u, { index }))
+        .filter(u => u.end > u.start);
+    const traeger = berechneTraeger({ L, pointLoads, udls });
+    const A = traeger.A, B = traeger.B;
+    const eps = 1e-9, d = 1e-7;
+
+    const lasten = [];
+    pointLoads.forEach((p, index) => lasten.push({ art: 'F', index, R: p.F, xs: p.x }));
+    udls.forEach(u => {
+        const l = u.end - u.start;
+        lasten.push({ art: 'q', index: u.index, q: u.q, l, R: u.q * l, xs: (u.start + u.end) / 2 });
+    });
+    const summe = lasten.reduce((sum, last) => sum + last.R, 0);
+
+    // Teil einer Streckenlast im Bereich von … bis (Länge l und Schwerpunkt xs), sonst null
+    function teil(u, von, bis) {
+        const a = Math.max(u.start, von), b = Math.min(u.end, bis);
+        return b - a > eps ? { l: b - a, xs: (a + b) / 2 } : null;
+    }
+
+    // Momentenanteile aller Kräfte links von x (A nur im Feld rechts von A): M(x) = Σ beitrag
+    function momentTerme(x) {
+        const terme = [];
+        if (x > eps) terme.push({ art: 'A', R: A, arm: x, beitrag: A * x });
+        pointLoads.forEach((p, index) => {
+            if (p.x < x - eps) terme.push({ art: 'F', index, R: p.F, arm: x - p.x, beitrag: -p.F * (x - p.x) });
+        });
+        udls.forEach(u => {
+            const t = teil(u, -Infinity, x);
+            if (t) terme.push({ art: 'q', index: u.index, q: u.q, l: t.l, R: u.q * t.l, arm: x - t.xs, beitrag: -u.q * t.l * (x - t.xs) });
+        });
+        return terme;
+    }
+
+    let feld = null;
+    const fv = feldmomentBeiVNull(traeger, L);
+    if (fv) {
+        const V = x => traeger.schnitt(x).Q;
+        const x0 = fv.x0;
+        const Vlinks = V(x0 - d), Vrechts = V(x0 + d);
+        const istStelle = traeger.kritischeStellen.some(x => Math.abs(x - x0) < 1e-6);
+        feld = { x0, M: fv.M, mTerme: momentTerme(x0) };
+        if (istStelle && Vlinks > eps && Vrechts <= eps && Vlinks - Vrechts > 1e-6) {
+            Object.assign(feld, { art: 'sprung', Vlinks, Vrechts });
+            // V = 0 auf einem ganzen Abschnitt (z. B. zwei gleich große Einzellasten): M ist dort konstant
+            if (Math.abs(Vrechts) < 1e-6) {
+                const weiter = traeger.kritischeStellen.filter(x => x > x0 + 1e-6 && x <= L).sort((a, b) => a - b)
+                    .find(x => V(x + d) < -eps || x >= L);
+                if (weiter !== undefined) feld.nullBis = weiter;
+            }
+        } else {
+            // Abschnitt zwischen den kritischen Stellen, in dem V linear durch null geht
+            const stellen = [...new Set([0, L, ...traeger.kritischeStellen.filter(x => x > 0 && x < L)])].sort((a, b) => a - b);
+            let s = 0, e = L;
+            stellen.forEach(x => {
+                if (x <= x0 + eps && x > s) s = x;
+                if (x > x0 + eps && x < e) e = x;
+            });
+            const mitte = (s + e) / 2;
+            const qAbschnitt = udls.filter(u => u.start < mitte && u.end > mitte).reduce((sum, u) => sum + u.q, 0);
+            // V rechts von s: A minus alle Lasten links von s (Einzellasten bei s eingeschlossen)
+            const vTerme = [{ art: 'A', wert: A }];
+            pointLoads.forEach((p, index) => { if (p.x <= s + eps) vTerme.push({ art: 'F', index, wert: p.F }); });
+            udls.forEach(u => {
+                const t = teil(u, -Infinity, s);
+                if (t) vTerme.push({ art: 'q', index: u.index, q: u.q, l: t.l, wert: u.q * t.l });
+            });
+            // Mit den exakten Anteilen: V(s) = A − Σ Lasten links, x₀ = s + V(s) / q (ohne Rundungsrest)
+            const Vs = vTerme.reduce((sum, t) => sum + (t.art === 'A' ? t.wert : -t.wert), 0);
+            if (qAbschnitt > eps) {
+                feld.x0 = s + Vs / qAbschnitt;
+                feld.M = traeger.schnitt(feld.x0).M;
+                feld.mTerme = momentTerme(feld.x0);
+            }
+            Object.assign(feld, { art: 'strecke', s, e, Vs, qAbschnitt, vTerme });
+        }
+    }
+
+    // Stützmomente aus den Lasten auf den Kragarmen (Hebelarm vom Auflager aus gemessen)
+    function stuetzmoment(innen, aussen, rechts) {
+        const terme = [];
+        pointLoads.forEach((p, index) => {
+            const arm = rechts ? p.x - innen : innen - p.x;
+            if (arm > eps) terme.push({ art: 'F', index, R: p.F, arm, beitrag: -p.F * arm });
+        });
+        udls.forEach(u => {
+            const t = rechts ? teil(u, innen, aussen) : teil(u, aussen, innen);
+            if (t) {
+                const arm = rechts ? t.xs - innen : innen - t.xs;
+                terme.push({ art: 'q', index: u.index, q: u.q, l: t.l, R: u.q * t.l, arm, beitrag: -u.q * t.l * arm });
+            }
+        });
+        return { M: terme.reduce((sum, t) => sum + t.beitrag, 0), terme };
+    }
+
+    return {
+        lasten, A, B, summe, feld,
+        MA: stuetzmoment(0, -Infinity, false),
+        MB: stuetzmoment(L, Infinity, true)
+    };
+}
+
 // Eingabe prüfen: richtig, wenn höchstens 2 % (mindestens absTol) vom richtigen Wert entfernt
 function pruefeWert(eingabe, soll, relTol = 0.02, absTol = 0.05) {
     const v = typeof eingabe === 'string' ? Number(eingabe.replace(',', '.')) : eingabe;
@@ -570,7 +732,8 @@ function pruefeWert(eingabe, soll, relTol = 0.02, absTol = 0.05) {
 // Zufällige Übungsaufgabe. Lasten sind Bemessungswerte E_d (Streckenlast) bzw. F_d (Einzellast).
 // rnd: Zufallsfunktion wie Math.random (für Tests austauschbar).
 // Arten: 'gleichlast', 'gleichlast-einzellast', 'kragarm' (Kragarm links oder rechts, Gleichlast über alles),
-//        'zwei-einzellasten'. Es werden nur Aufgaben erzeugt, bei denen V im Feld durch null geht.
+//        'zwei-einzellasten'. Es werden nur Aufgaben erzeugt, bei denen V im Feld eindeutig durch null geht
+//        (bei zwei Einzellasten ist V zwischen den Lasten mindestens 0,5 kN von null entfernt).
 const TRAEGER_AUFGABENARTEN = ['gleichlast', 'gleichlast-einzellast', 'kragarm', 'zwei-einzellasten'];
 function erzeugeTraegerAufgabe(rnd = Math.random, art) {
     const stufe = (min, max, schritt) => Math.round((min + rnd() * (max - min)) / schritt) * schritt;
@@ -600,6 +763,8 @@ function erzeugeTraegerAufgabe(rnd = Math.random, art) {
         const traeger = berechneTraeger({ L, pointLoads, udls });
         const feld = feldmomentBeiVNull(traeger, L);
         if (!feld || feld.M <= 0 || traeger.A <= 0 || traeger.B <= 0) continue;
+        // Zwei Einzellasten: Ist V zwischen den Lasten (fast) null, wäre x₀ nicht eindeutig – verwerfen
+        if (typ === 'zwei-einzellasten' && Math.abs(traeger.A - pointLoads[0].F) < 0.5) continue;
         return { typ, L, L_kl, L_kr, udls, pointLoads, traeger, A: traeger.A, B: traeger.B, x0: feld.x0, MF: feld.M };
     }
     throw new Error('Keine passende Aufgabe gefunden.');
@@ -617,6 +782,7 @@ if (typeof module !== 'undefined' && module.exports) {
         momentenNullpunkte,
         berechneDeckenlast,
         feldmomentBeiVNull,
+        rechenwegEinfeldtraeger,
         pruefeWert,
         erzeugeTraegerAufgabe,
         TRAEGER_AUFGABENARTEN,
@@ -629,6 +795,7 @@ if (typeof module !== 'undefined' && module.exports) {
         momentParameterwert,
         erhoeheQuizPunktestand,
         addiereKraefte,
+        winkelAusKomponenten,
         zerlegeSchraegeLast,
         winkelAbstand,
         ERDBESCHLEUNIGUNG,
@@ -637,6 +804,8 @@ if (typeof module !== 'undefined' && module.exports) {
         erzeugeHebelAufgabe,
         querschnittswerte,
         biegespannung,
+        spannungsnachweis,
+        uebungsmomentSpannung,
         WERKSTOFFE_EC,
         KMOD,
         bemessungsfestigkeit,

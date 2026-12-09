@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=ca992f67d3">
+    <link rel="stylesheet" href="tailwind.min.css?v=b90d7ed689">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
     <style>
         .success-glow {
@@ -169,9 +169,9 @@
                             <p class="font-bold text-indigo-800 mb-2 border-b border-indigo-200 pb-1">Linksdrehendes Moment (M₁)</p>
                             <div class="space-y-1.5 text-indigo-900">
                                 <p>1. Kraft: F₁ = m₁ · g</p>
-                                <p class="pl-4 text-xs text-indigo-700">F₁ = <span id="rw_m1">50</span> kg · 9,81 m/s² = <span id="rw_f1n">490,5</span> N = <strong id="rw_f1">0,491</strong> kN</p>
+                                <p class="pl-4 text-xs text-indigo-700">F₁ = <span id="rw_m1">50</span> kg · 9,81 m/s² = <span id="rw_f1n">490,5</span> N = <strong id="rw_f1">0,4905</strong> kN</p>
                                 <p class="pt-2">2. Moment: M₁ = F₁ · l₁</p>
-                                <p class="pl-4 text-xs text-indigo-700">M₁ = <span id="rw_f1_copy">0,491</span> kN · <span id="rw_x1">3,0</span> m</p>
+                                <p class="pl-4 text-xs text-indigo-700">M₁ = <span id="rw_f1_copy">0,4905</span> kN · <span id="rw_x1">3,0</span> m</p>
                                 <p class="font-bold text-lg text-indigo-600 pt-1">M₁ = <span id="rw_mom1">1,472</span> kNm</p>
                             </div>
                         </div>
@@ -181,9 +181,9 @@
                             <p class="font-bold text-rose-800 mb-2 border-b border-rose-200 pb-1">Rechtsdrehendes Moment (M₂)</p>
                             <div class="space-y-1.5 text-rose-900">
                                 <p>1. Kraft: F₂ = m₂ · g</p>
-                                <p class="pl-4 text-xs text-rose-700">F₂ = <span id="rw_m2">30</span> kg · 9,81 m/s² = <span id="rw_f2n">294,3</span> N = <strong id="rw_f2">0,294</strong> kN</p>
+                                <p class="pl-4 text-xs text-rose-700">F₂ = <span id="rw_m2">30</span> kg · 9,81 m/s² = <span id="rw_f2n">294,3</span> N = <strong id="rw_f2">0,2943</strong> kN</p>
                                 <p class="pt-2">2. Moment: M₂ = F₂ · l₂</p>
-                                <p class="pl-4 text-xs text-rose-700">M₂ = <span id="rw_f2_copy">0,294</span> kN · <span id="rw_x2">5,0</span> m</p>
+                                <p class="pl-4 text-xs text-rose-700">M₂ = <span id="rw_f2_copy">0,2943</span> kN · <span id="rw_x2">5,0</span> m</p>
                                 <p class="font-bold text-lg text-rose-600 pt-1">M₂ = <span id="rw_mom2">1,472</span> kNm</p>
                             </div>
                         </div>
@@ -247,9 +247,9 @@
         </div>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.10"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.11"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         // System Status
         const G = ERDBESCHLEUNIGUNG;   // 9,81 m/s² (statik-core.js)
@@ -261,6 +261,7 @@
         // Animations-Variablen
         let currentAngle = 0;
         let targetAngle = 0;
+        let neuZeichnen = true;   // Werte geändert: Wippe beim nächsten Bild neu zeichnen
         
         // Drag & Drop
         let activeDrag = null; // 'm1' oder 'm2'
@@ -302,7 +303,12 @@
 
             // Erfolgskontrolle
             document.getElementById('btnPracticeMode2').addEventListener('click', togglePracticeMode);
-            document.getElementById('btnNewTask2').addEventListener('click', newTask);
+            // „Neue Aufgabe“ startet die Übung wie „Selbst berechnen“ (wie in Modul 6), damit der
+            // Knopf daneben danach „Lösung anzeigen“ heißt und nicht eine weitere Aufgabe erzeugt
+            document.getElementById('btnNewTask2').addEventListener('click', () => {
+                if (!practiceMode2) togglePracticeMode();
+                else newTask();
+            });
             document.getElementById('btnCheck2').addEventListener('click', checkAnswer);
         }
 
@@ -315,6 +321,7 @@
 
         function setSlidersLocked(locked) {
             dragLocked = locked;
+            neuZeichnen = true;   // Momentenbeschriftung an den Kisten ein- oder ausblenden
             [in_m1, in_x1, in_m2, in_x2].forEach(el => el.disabled = locked);
         }
 
@@ -463,7 +470,14 @@
             updateMath();
         }
 
+        // Zahl mit höchstens n Nachkommastellen, Nullen am Ende weglassen: 0,4905 statt 0,49050
+        function fmtOhneNullen(wert, n) {
+            const s = fmt(wert, n);
+            return s.indexOf(',') >= 0 ? s.replace(/0+$/, '').replace(/,$/, '') : s;
+        }
+
         function updateMath() {
+            neuZeichnen = true;
             // Gewichtskräfte in kN (Masse in kg · g ergibt N, geteilt durch 1000 ergibt kN)
             // und Drehmomente in kNm (immer Beträge für die Anzeige), statik-core.js
             const { F1, F2, M1, M2 } = hebelMomente(m1, x1, m2, x2);
@@ -492,17 +506,20 @@
             }
 
             // UI Texte updaten
+            // F = m · g ist bei ganzen Kilogramm exakt mit 2 Nachkommastellen in N (5 in kN). Die
+            // Kraft deshalb ungerundet anzeigen und nur das Ergebnis M runden: So ergibt die
+            // angezeigte Rechnung „0,4905 kN · 3,0 m“ auch nachgerechnet 1,472 kNm.
             document.getElementById('rw_m1').innerText = m1;
-            document.getElementById('rw_f1n').innerText = fmt(F1 * 1000, 1);
-            document.getElementById('rw_f1').innerText = fmt(F1, 3);
-            document.getElementById('rw_f1_copy').innerText = fmt(F1, 3);
+            document.getElementById('rw_f1n').innerText = fmtOhneNullen(F1 * 1000, 2);
+            document.getElementById('rw_f1').innerText = fmtOhneNullen(F1, 5);
+            document.getElementById('rw_f1_copy').innerText = fmtOhneNullen(F1, 5);
             document.getElementById('rw_x1').innerText = fmt(x1, 1);
             document.getElementById('rw_mom1').innerText = fmt(M1, 3);
 
             document.getElementById('rw_m2').innerText = m2;
-            document.getElementById('rw_f2n').innerText = fmt(F2 * 1000, 1);
-            document.getElementById('rw_f2').innerText = fmt(F2, 3);
-            document.getElementById('rw_f2_copy').innerText = fmt(F2, 3);
+            document.getElementById('rw_f2n').innerText = fmtOhneNullen(F2 * 1000, 2);
+            document.getElementById('rw_f2').innerText = fmtOhneNullen(F2, 5);
+            document.getElementById('rw_f2_copy').innerText = fmtOhneNullen(F2, 5);
             document.getElementById('rw_x2').innerText = fmt(x2, 1);
             document.getElementById('rw_mom2').innerText = fmt(M2, 3);
 
@@ -549,8 +566,15 @@
 
         // --- Canvas Rendering & Animation ---
         function animate() {
+            const vorher = currentAngle;
             currentAngle += (targetAngle - currentAngle) * 0.1;
-            wippeZeichnung.zeichne();
+            if (Math.abs(targetAngle - currentAngle) < 1e-5) currentAngle = targetAngle;
+            // Nur zeichnen, wenn sich die Wippe bewegt oder Werte geändert haben: Eine ruhende Wippe
+            // 60-mal pro Sekunde neu zu zeichnen kostet auf dem Handy unnötig Akku.
+            if (neuZeichnen || currentAngle !== vorher) {
+                neuZeichnen = false;
+                wippeZeichnung.zeichne();
+            }
             requestAnimationFrame(animate);
         }
 

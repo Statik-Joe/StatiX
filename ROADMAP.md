@@ -25,14 +25,14 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 
 ### Niedrig
 
-- [ ] **12 · Modul 4, Übung:** Aufgaben „zwei Einzellasten“ mit V = 0 zwischen den Lasten verwerfen (x₀ nicht eindeutig)
-- [ ] **13 · Modul 6:** Nachweis und Anzeige gleich runden; Zufallsaufgaben mit 97–103 % Ausnutzung vermeiden
+- [x] **12 · Modul 4, Übung:** Aufgaben „zwei Einzellasten“ mit V = 0 zwischen den Lasten werden verworfen (x₀ nicht eindeutig), Test mit 300 Aufgaben – Modul 4 Version 1.20 / Labor 3.11
+- [x] **13 · Modul 6:** Nachweis mit den angezeigten, auf 2 Stellen gerundeten Werten („14,77 ≤ 14,77“ ist erfüllt), Ausnutzungsgrad passend dazu (`spannungsnachweis`); Übungsaufgaben mit 97–103 % Ausnutzung werden verworfen (`uebungsmomentSpannung`) – Modul 6 Version 1.14 / Labor 3.11
 - [ ] **14 · alle Module:** Toleranzen vereinheitlichen und überall `pruefeWert()` verwenden – *Rückfrage offen: gewünschte Werte*
-- [ ] **15 · Modul 1 und 4:** unterschiedliche Winkeldefinition dokumentieren, Hinweis in Modul 1
-- [ ] **16 · Modul 4 und 5:** alte Bezeichnungen bereinigen („Q(x)“ in Teil B und im Protokoll, PNG-Dateiname `modul3_…`)
-- [ ] **17 · Modul 5:** V-Linie am rechten Kragarmende zur Nulllinie schließen
-- [ ] **18 · Modul 7:** Übungsprotokoll im Fortschritt speichern
-- [ ] **19 · Modul 2 / `fmt()`:** Zwischenwerte im Rechenweg stimmig runden, kaufmännische Rundung testen (Beispiel: Feldmoment −9,375 kNm wird als −9,37 statt −9,38 angezeigt)
+- [x] **15 · Modul 1 und 4:** unterschiedliche Winkeldefinition in README und in beiden Modulen erklärt; Modul 1 bestimmt φ im Rechenweg über Hilfswinkel und Quadrant (`winkelAusKomponenten`) – Modul 1 Version 1.13, Modul 4 Version 1.20 / Labor 3.11
+- [x] **16 · Modul 4 und 5:** alte Bezeichnungen bereinigt (V(x) statt Q(x) in Teil B und im Protokoll, PNG-Dateiname `modul4_…`) – Modul 5 Version 1.14 / Labor 3.11
+- [x] **17 · Modul 5:** V-Linie am rechten Ende (Kragarmspitze oder Auflager B) senkrecht zur Nulllinie geschlossen – Modul 5 Version 1.14 / Labor 3.11
+- [x] **18 · Modul 7:** Übungsprotokoll wird bei „Fortschritt speichern“ mitgesichert; „Prüfen“ bis zur nächsten Aufgabe gesperrt – Modul 7 Version 1.6 / Labor 3.11
+- [x] **19 · Modul 2 / `fmt()`:** `fmt()` rundet kaufmännisch, auch bei negativen Werten und binären Rundungsresten (−9,375 → −9,38), Tests in `tests/labor.test.js`; Modul 2 zeigt die Gewichtskraft ohne Rundungssprung (490,5 N = 0,4905 kN) – Modul 2 Version 1.12 / Labor 3.11
 - [x] **20 · Modul 4:** Anfang einer Streckenlast beim Ziehen nicht über ihr Ende hinaus (und Ende nicht vor den Anfang) – Modul 4 Version 1.19 / Labor 3.10
 
 ### Danach
@@ -43,7 +43,7 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 ## Geplant
 
 - [ ] **Schneelast für Dächer (Modul 3)** – s = μ · s_k nach DIN EN 1991-1-3 mit NA: Schneelastzone, Geländehöhe, Formbeiwert für Flachdach; Übergabe als zusätzliche Streckenlast an Modul 4
-- [ ] **Bemessung (Modul 6)** – W_erf = M / σ_zul berechnen und ein passendes Profil aus einer Tabelle wählen (Holzbalken b × h, IPE/HEA)
+- [ ] **Bemessung (Modul 6)** – W_erf = M_Ed / f_d berechnen (bzw. M / σ_zul im alten Verfahren) und ein passendes Profil aus einer Tabelle wählen (Holzbalken b × h, IPE/HEA)
 - [ ] **Zusammengesetzte Querschnitte** – Schwerpunkt, Trägheitsmoment I und Widerstandsmoment W für T- und U-Profile
 - [ ] **Schwierigkeitsstufen in Modul 5** – von leicht bis schwer
 - [ ] **Prüfungstrainer** – Aufgaben im Stil der Abschlussprüfung (FOS 12, Hessen): Lastannahme → Bemessungswerte → Schnittgrößen als zusammenhängende Aufgabe (wie Prüfung 2026, Vorschlag A und B; ein Spannungsnachweis kam dort nicht vor), zufällige Werte, Punkte je Teilaufgabe, Zeitvorgabe, aufdeckbarer Lösungsweg und Protokoll. Grundlage: alte Prüfungen, die die Lehrkraft bereitstellt (Aufgaben werden mit eigenen Werten neu formuliert)
@@ -55,6 +55,7 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 
 ## Erledigt
 
+- [x] **Bedienung und Rechenwege (Durchsicht Dezember 2026)** – Modul 4: Ergebnisse oben neben der Zeichnung, Rechenweg mit eingesetzten Zahlen (Lasten, ΣM um A und B, Kontrolle ΣF<sub>z</sub>, V(x) und x₀, Feldmoment aus den Anteilen, Stützmomente), Werte an der V- und M-Linie (Sprünge, Knicke, unter den Lasten) ohne Überlappung, Lehrkraftwerkzeuge eingeklappt, Arbeitsblatt ohne Lösung mit leeren Achsen und Hilfslinien zum Selbsteinzeichnen, Messsonde verschwindet beim Verlassen der Zeichnung; Modul 1: Rechenweg mit eingesetzten Werten; Modul 1, 2, 3, 6 und 7: einheitlicher Übungsablauf („Neue Aufgabe“ startet die Übung, „Prüfen“ bis zur nächsten Aufgabe gesperrt); Startseite und Modul 3 beschreiben Modul 6 mit dem Eurocode-Nachweis – Labor 3.11
 - [x] **Modul 4: Lasten hinzufügen und löschen** – Streckenlasten q₁, q₂, … und Einzellasten F₁, F₂, … frei hinzufügen (je bis zu 6) und mit ✕ löschen, die übrigen werden neu durchnummeriert; Unterrichtsszenarien, Übung, Übernahme aus Modul 3, Druckblatt und „Fortschritt speichern“ arbeiten mit der Lastliste – Modul 4 Version 1.19 / Labor 3.10
 - [x] **Momentenlinie der Kachel Modul 4 korrigiert** – exakte Parabeln für Gleichstreckenlast: Feldmoment, steiler Anstieg zum Stützmoment über B, Knick am Auflager, waagerechtes Auslaufen am freien Kragarmende – Labor 3.6
 - [x] **Isometrische Grafiken auf der Startseite** – jede Modulkachel zeigt das Thema als isometrisches Bauteil in der Modulfarbe (Modul 4 mit Kragarm und Momentenlinie über Feld und Kragarm); reines SVG, offline und auf jeder Bildschirmgröße scharf. Modul 4: Eingabespalte auf dem Desktop so hoch wie die Zeichnung – Labor 3.5

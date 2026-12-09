@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=ca992f67d3">
+    <link rel="stylesheet" href="tailwind.min.css?v=b90d7ed689">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
     <style>
         .la-table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
@@ -192,7 +192,7 @@
                     <p><strong>Beispiel aus Schritt 4</strong> (1-m-Deckenstreifen):</p>
                     <div id="bemessungBeispiel" class="bg-white border border-slate-200 rounded-lg p-3 font-mono text-xs sm:text-sm space-y-1"></div>
                     <p>Mit E<sub>d</sub> rechnest du in Modul 4 die Auflagerkräfte A<sub>Ed</sub>, B<sub>Ed</sub> und das Moment M<sub>Ed</sub> – so wie in der Abschlussprüfung. Der Knopf in Teil 2 übergibt g<sub>d</sub> und q<sub>d</sub> direkt.</p>
-                    <p class="text-xs text-slate-500">Hinweis: Modul 6 (Spannungsnachweis) arbeitet mit zulässigen Spannungen nach DIN 1052:1988 bzw. DIN 1050. Dort gehören die charakteristischen Werte hinein, nicht die Bemessungswerte – sonst wäre die Sicherheit doppelt eingerechnet.</p>
+                    <p class="text-xs text-slate-500">Hinweis: Auch Modul 6 (Spannungsnachweis) rechnet nach Eurocode mit Bemessungswerten: σ<sub>Ed</sub> = M<sub>Ed</sub> / W ≤ f<sub>d</sub>. Nur wer dort auf das alte Verfahren mit zulässigen Spannungen (DIN 1052:1988, DIN 1050) umschaltet, setzt die charakteristischen Werte ein – sonst wäre die Sicherheit doppelt eingerechnet.</p>
                 </div>
             </details>
 
@@ -343,7 +343,7 @@
                     </div>
                 </div>
                 <p class="text-xs text-slate-500 mt-2">Rundungstoleranz 2 %, mindestens 0,02. Dicken in Metern einsetzen!</p>
-                <button id="btnPruefen" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors">Prüfen</button>
+                <button id="btnPruefen" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Prüfen</button>
                 <div id="uebungErgebnis" class="hidden mt-4 text-sm p-3 rounded-lg"></div>
 
                 <div class="border-t border-slate-200 mt-4 pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -356,9 +356,9 @@
         </section>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.10"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.11"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         const baustoff = id => LAST_BAUSTOFFE.find(b => b.id === id) || LAST_BAUSTOFFE[LAST_BAUSTOFFE.length - 1];
         const nutzung = kat => NUTZLASTEN.find(n => n.kat === kat) || NUTZLASTEN[1];
@@ -1170,11 +1170,13 @@
             ['ue_gk', 'ue_qk', 'ue_gs', 'ue_qs'].forEach(id => { document.getElementById(id).value = ''; });
             ['fb_gk', 'fb_qk', 'fb_gs', 'fb_qs'].forEach(id => { document.getElementById(id).textContent = ''; });
             document.getElementById('uebungErgebnis').classList.add('hidden');
+            document.getElementById('btnPruefen').disabled = false;
         }
         document.getElementById('btnNeueUebung').addEventListener('click', neueAufgabe);
 
         document.getElementById('btnPruefen').addEventListener('click', () => {
-            if (!aufgabe) return;
+            if (!aufgabe || aufgabe.geprueft) return;   // gleiche Aufgabe nur einmal werten (wie in den anderen Modulen)
+            document.getElementById('btnPruefen').disabled = true;
             const { decke: d, r } = aufgabe;
             const holz = d.typ === 'holz';
             const pruefungen = [
@@ -1206,7 +1208,8 @@
             box.innerHTML = `<p class="font-bold mb-2">${richtig === 4 ? '🎉 Alles richtig!' : `${richtig}/4 richtig.`} Lösungsweg:</p>` +
                 (cmFehler ? '<p class="mb-2">💡 Dein g<sub>k</sub> ist etwa 100-mal zu groß – die Dicken müssen in Metern eingesetzt werden.</p>' : '') +
                 `<div class="overflow-x-auto mb-2">${lastTabelle(d, r)}</div>` +
-                `<p class="font-mono text-xs">${strecke}</p>`;
+                `<p class="font-mono text-xs">${strecke}</p>` +
+                `<p class="text-xs mt-2">Weiter mit „Neue Aufgabe“.</p>`;
 
             if (!aufgabe.geprueft) {
                 aufgabe.geprueft = true;

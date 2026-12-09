@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=ca992f67d3">
+    <link rel="stylesheet" href="tailwind.min.css?v=b90d7ed689">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
 </head>
 <body data-modul="1" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
@@ -112,6 +112,8 @@
                     </div>
                 </div>
 
+                <p class="text-xs text-slate-500 leading-relaxed">📐 Winkel zählen hier wie in der Mathematik <strong>gegen den Uhrzeigersinn</strong> ab der positiven x-Achse: 0° rechts, 90° oben, 180° links, 270° unten. In Modul 4 (Schnittgrößen) zählt der Lastwinkel dagegen im Uhrzeigersinn – dort zeigt 90° nach unten, wie eine senkrechte Last.</p>
+
             </div>
 
             <!-- Canvas & Math (Rechts) -->
@@ -131,22 +133,24 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="bg-white p-3 rounded-lg border border-slate-200">
                             <p class="font-bold text-indigo-700">F₁ Zerlegung:</p>
-                            <p>F<sub>1x</sub> = F₁ · cos(α₁) = <span id="math_f1x">0</span> kN</p>
-                            <p>F<sub>1y</sub> = F₁ · sin(α₁) = <span id="math_f1y">0</span> kN</p>
+                            <p>F<sub>1x</sub> = F₁ · cos(α₁) = <span id="ein_f1x">0</span> = <span id="math_f1x">0</span> kN</p>
+                            <p>F<sub>1y</sub> = F₁ · sin(α₁) = <span id="ein_f1y">0</span> = <span id="math_f1y">0</span> kN</p>
                         </div>
                         <div class="bg-white p-3 rounded-lg border border-slate-200">
                             <p class="font-bold text-rose-600">F₂ Zerlegung:</p>
-                            <p>F<sub>2x</sub> = F₂ · cos(α₂) = <span id="math_f2x">0</span> kN</p>
-                            <p>F<sub>2y</sub> = F₂ · sin(α₂) = <span id="math_f2y">0</span> kN</p>
+                            <p>F<sub>2x</sub> = F₂ · cos(α₂) = <span id="ein_f2x">0</span> = <span id="math_f2x">0</span> kN</p>
+                            <p>F<sub>2y</sub> = F₂ · sin(α₂) = <span id="ein_f2y">0</span> = <span id="math_f2y">0</span> kN</p>
                         </div>
                     </div>
 
                     <div class="mt-4 p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-emerald-950">
                         <p class="font-bold">Resultierende Gesamtkraft F<sub>R</sub> (Grün):</p>
-                        <p class="mt-1">F<sub>Rx</sub> = F<sub>1x</sub> + F<sub>2x</sub> = <span id="math_frx">0</span> kN</p>
-                        <p>F<sub>Ry</sub> = F<sub>1y</sub> + F<sub>2y</sub> = <span id="math_fry">0</span> kN</p>
-                        <p class="font-bold mt-2 text-lg">F<sub>R</sub> = √(F<sub>Rx</sub>² + F<sub>Ry</sub>²) = <span id="math_fr_val">0</span> kN</p>
-                        <p class="text-xs text-emerald-700">Wirkungswinkel φ = <span id="math_fr_ang">0</span>°</p>
+                        <p class="mt-1">F<sub>Rx</sub> = F<sub>1x</sub> + F<sub>2x</sub> = <span id="math_frx_ein">0</span> = <span id="math_frx">0</span> kN</p>
+                        <p>F<sub>Ry</sub> = F<sub>1y</sub> + F<sub>2y</sub> = <span id="math_fry_ein">0</span> = <span id="math_fry">0</span> kN</p>
+                        <p class="font-bold mt-2 text-lg">F<sub>R</sub> = √(F<sub>Rx</sub>² + F<sub>Ry</sub>²) = <span id="math_fr_ein">0</span> = <span id="math_fr_val">0</span> kN</p>
+                        <p class="mt-2 text-xs sm:text-sm">Hilfswinkel zur x-Achse: φ′ = arctan(|F<sub>Ry</sub>| / |F<sub>Rx</sub>|) = <span id="math_phi_h">0</span>°</p>
+                        <p class="text-xs sm:text-sm"><span id="math_quadrant">–</span></p>
+                        <p class="text-sm font-bold text-emerald-800">Wirkungswinkel φ = <span id="math_fr_ang">0</span>°</p>
                     </div>
                 </div>
 
@@ -324,9 +328,9 @@
         </div>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.10"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.11"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         const canvas = document.getElementById('vectorCanvas');
         const ctx = canvas.getContext('2d');
@@ -364,6 +368,26 @@
             document.getElementById('math_fry').innerText = fmt(fry, 1);
             document.getElementById('math_fr_val').innerText = fmt(FR, 1);
             document.getElementById('math_fr_ang').innerText = fmt(FR_ang, 1);
+            // Eingesetzte Werte (gegeben, bleiben auch in der Übung sichtbar)
+            document.getElementById('ein_f1x').innerText = `${fmt(F1)} · cos(${f1_ang.value}°)`;
+            document.getElementById('ein_f1y').innerText = `${fmt(F1)} · sin(${f1_ang.value}°)`;
+            document.getElementById('ein_f2x').innerText = `${fmt(F2)} · cos(${f2_ang.value}°)`;
+            document.getElementById('ein_f2y').innerText = `${fmt(F2)} · sin(${f2_ang.value}°)`;
+            const klammer = x => (x < 0 ? `(${fmt(x, 1)})` : fmt(x, 1));
+            document.getElementById('math_frx_ein').innerText = `${fmt(f1x, 1)} + ${klammer(f2x)}`;
+            document.getElementById('math_fry_ein').innerText = `${fmt(f1y, 1)} + ${klammer(f2y)}`;
+            document.getElementById('math_fr_ein').innerText = `√(${klammer(frx)}² + ${klammer(fry)}²)`;
+            // Wirkungswinkel von Hand: Hilfswinkel zur x-Achse, dann Quadrant (statik-core.js)
+            const w = winkelAusKomponenten(frx, fry);
+            const quadrantFormel = ['', 'φ = φ′', 'φ = 180° − φ′', 'φ = 180° + φ′', 'φ = 360° − φ′'];
+            const quadrantName = ['', 'I', 'II', 'III', 'IV'];
+            const vz = x => (x < 0 ? '< 0' : '≥ 0');
+            document.getElementById('math_phi_h').innerText = w
+                ? `arctan(${fmt(Math.abs(fry), 1)} / ${fmt(Math.abs(frx), 1)}) = ${fmt(w.hilfswinkel, 1)}`
+                : '–';
+            document.getElementById('math_quadrant').innerHTML = w
+                ? `F<sub>Rx</sub> ${vz(frx)}, F<sub>Ry</sub> ${vz(fry)} → ${quadrantName[w.quadrant]}. Quadrant: ${quadrantFormel[w.quadrant]} = ${fmt(w.phi, 1)}°`
+                : 'F<sub>R</sub> = 0: keine Richtung bestimmt';
 
             currentResult = { f1x, f1y, f2x, f2y, frx, fry, fr: FR, ang: FR_ang };
             if (practiceMode) {
@@ -461,16 +485,16 @@
         let currentResult = null;
         let practiceMode = false;
         let sessionLog = [];
-        const solutionSpanIds = ['math_f1x','math_f1y','math_f2x','math_f2y','math_frx','math_fry','math_fr_val','math_fr_ang'];
+        const solutionSpanIds = ['math_f1x','math_f1y','math_f2x','math_f2y','math_frx_ein','math_frx','math_fry_ein','math_fry','math_fr_ein','math_fr_val','math_phi_h','math_quadrant','math_fr_ang'];
 
         function setSolutionVisible(visible) {
             solutionSpanIds.forEach(id => {
                 const el = document.getElementById(id);
                 if (!visible) {
-                    if (el.innerText !== '?') el.dataset.real = el.innerText;   // schon verborgen: Lösung nicht mit „?“ überschreiben
-                    el.innerText = '?';
+                    if (el.innerHTML !== '?') el.dataset.real = el.innerHTML;   // schon verborgen: Lösung nicht mit „?“ überschreiben
+                    el.innerHTML = '?';
                 } else if (el.dataset.real !== undefined) {
-                    el.innerText = el.dataset.real;
+                    el.innerHTML = el.dataset.real;   // innerHTML: Tiefstellungen (F<sub>Rx</sub>) bleiben erhalten
                 }
             });
         }
@@ -493,6 +517,12 @@
         });
 
         document.getElementById('btnNewTask').addEventListener('click', () => {
+            // „Neue Aufgabe“ startet die Übung wie „Selbst berechnen“ (wie in Modul 2 und 6)
+            if (!practiceMode) {
+                practiceMode = true;
+                document.getElementById('btnPracticeMode').innerText = '👁️ Lösung anzeigen';
+                document.getElementById('practiceForm').classList.remove('hidden');
+            }
             f1_val.value = Math.round(20 + Math.random() * 120);
             f1_ang.value = Math.round(Math.random() * 350);
             f2_val.value = Math.round(20 + Math.random() * 120);

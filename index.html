@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Virtuelles Bautechnik-Labor | FOS 12</title>
-    <link rel="stylesheet" href="tailwind.min.css?v=ca992f67d3">
+    <link rel="stylesheet" href="tailwind.min.css?v=b90d7ed689">
     <style>
         .module-card {
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -327,7 +327,7 @@
                         <text x="150" y="96" fill="#be123c">−σ</text><text x="208" y="190" fill="#1d4ed8">+σ</text>
                         </g>
                         <rect x="226" y="14" width="112" height="26" rx="13" fill="#ffffff" stroke="#c4b5fd"/>
-                        <text x="282" y="31" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#5b21b6">σ ≤ σ<tspan font-size="9" dy="3">zul</tspan></text>
+                        <text x="282" y="31" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#5b21b6">σ<tspan font-size="9" dy="3">Ed</tspan><tspan dy="-3"> ≤ f</tspan><tspan font-size="9" dy="3">d</tspan></text>
                         </svg>
                     </div>
                     <div class="p-6">
@@ -337,7 +337,7 @@
                         </div>
                         <h3 class="text-xl font-bold text-slate-800 mb-2">Spannungsnachweis</h3>
                         <p class="text-slate-500 text-sm leading-relaxed">
-                            Berechne Trägheitsmoment und Widerstandsmoment für Rechteck, Kreis und I-Profil und weise die Biegespannung σ = M / W gegen die zulässige Spannung nach.
+                            Berechne Trägheitsmoment und Widerstandsmoment für Rechteck, Kreis und I-Profil und weise die Biegespannung σ<sub>Ed</sub> = M<sub>Ed</sub> / W nach Eurocode gegen die Bemessungsfestigkeit f<sub>d</sub> nach – umschaltbar auf zulässige Spannungen.
                         </p>
                         <p class="text-xs text-slate-400 mt-3" data-version-modul="6"></p>
                     </div>
@@ -418,7 +418,7 @@
         <p id="laborVersion" class="mt-1"></p>
     </footer>
 
-    <script src="version.js?v=3.10"></script>
+    <script src="version.js?v=3.11"></script>
 
 </body>
 </html>
