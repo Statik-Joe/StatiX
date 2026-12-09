@@ -55,6 +55,7 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 
 ## Erledigt
 
+- [x] **Modul 4: Sonde verdeckt die Linien nicht mehr** – statt des schwebenden Fensters an der Maus stehen x, V und M als kleine Schilder über den Diagrammen (in der Titelzeile, auf dem Handy eine Zeile darunter); der Hinweis zum Zusammenhang V ↔ M steht unter der Zeichnung; verlässt die Maus die Zeichnung, verschwindet die Sonde – Modul 4 Version 1.20 / Labor 3.12
 - [x] **Modul 7, Schritt 6 ausgebaut** – Handrechnung am Beispiel aus Schritt 4: Querkraft an den markanten Stellen (Sprung = Auflagerkraft), x₀ und max M_F aus V = 0, Kontrolle von M_B mit dem Schnitt links von B, Momentennullpunkt, Flächenregel V ↔ M, Merkkasten „maßgebendes Moment“ und Selbstkontrolle mit Lösung; Zahlen per Test gegen den Rechenkern geprüft – Modul 7 Version 1.6 / Labor 3.11
 - [x] **Modul 4: Lasten hinzufügen und löschen** – Streckenlasten q₁, q₂, … und Einzellasten F₁, F₂, … frei hinzufügen (je bis zu 6) und mit ✕ löschen, die übrigen werden neu durchnummeriert; Unterrichtsszenarien, Übung, Übernahme aus Modul 3, Druckblatt und „Fortschritt speichern“ arbeiten mit der Lastliste – Modul 4 Version 1.19 / Labor 3.10
 - [x] **Momentenlinie der Kachel Modul 4 korrigiert** – exakte Parabeln für Gleichstreckenlast: Feldmoment, steiler Anstieg zum Stützmoment über B, Knick am Auflager, waagerechtes Auslaufen am freien Kragarmende – Labor 3.6
