@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=7920d0798b">
+    <link rel="stylesheet" href="tailwind.min.css?v=781259b928">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
     <style>
         .dlt-table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
@@ -359,7 +359,7 @@
                     </div>
                 </div>
                 <p class="text-xs text-slate-500 mt-2">Tipp: Das Stützmoment ist negativ – Minuszeichen nicht vergessen. Rundungstoleranz 2 %.</p>
-                <button id="btnPruefen" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors">Prüfen</button>
+                <button id="btnPruefen" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Prüfen</button>
                 <div id="uebungErgebnis" class="hidden mt-4 text-sm p-3 rounded-lg"></div>
 
                 <div class="border-t border-slate-200 mt-4 pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -418,9 +418,9 @@
         </section>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.12"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.13"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         const AUFLAGER = ['A', 'B', 'C', 'D', 'E'];
         const FARBE = {
@@ -1018,7 +1018,7 @@
             '3F': { name: 'Dreifeldträger, Einzellast F in jeder Feldmitte', felder: 3, last: 'F', A: 0.350, B: 1.15, MB: -0.150, MF: 0.175 }
         };
         let aufgabe = null;
-        const sessionLog6 = [];
+        let sessionLog6 = [];
         const zufall = (min, max, step) => Math.round((min + Math.random() * (max - min)) / step) * step;
 
         function neueAufgabe() {
@@ -1038,13 +1038,15 @@
             ['ue_A', 'ue_B', 'ue_MB', 'ue_MF'].forEach(id => { document.getElementById(id).value = ''; });
             ['fb_A', 'fb_B', 'fb_MB', 'fb_MF'].forEach(id => { document.getElementById(id).textContent = ''; });
             document.getElementById('uebungErgebnis').classList.add('hidden');
+            document.getElementById('btnPruefen').disabled = false;
             zeichneUebung(dlt, { verdeckt: true });
         }
 
         document.getElementById('btnNeueUebung').addEventListener('click', neueAufgabe);
 
         document.getElementById('btnPruefen').addEventListener('click', () => {
-            if (!aufgabe) return;
+            if (!aufgabe || aufgabe.geprueft) return;   // Lösung ist schon sichtbar: erst „Neue Aufgabe“
+            document.getElementById('btnPruefen').disabled = true;
             const { t, L, wert, dlt, f1 } = aufgabe;
             const kraftBasis = t.last === 'q' ? wert * L : wert;           // q·L bzw. F
             const momentBasis = t.last === 'q' ? wert * L * L : wert * L;  // q·L² bzw. F·L
@@ -1075,19 +1077,19 @@
                 `<p class="font-bold mb-2">${richtig === 4 ? '🎉 Alles richtig!' : `${richtig}/4 richtig.`} Lösungsweg mit der Tabelle (${t.name}):</p>` +
                 `<p class="font-mono text-xs mb-1">${basisK} &nbsp;|&nbsp; ${basisM}</p>` +
                 `<div class="font-mono text-xs space-y-0.5">${rechenweg.map(r => `<p>${r}</p>`).join('')}</div>` +
-                `<p class="text-xs mt-2">Kontrolle: Summe der Auflagerkräfte = ${fmt(dlt.auflager.reduce((a, b) => a + b, 0), 2)} kN = Gesamtlast ${fmt(dlt.totalLoad, 2)} kN ✓</p>`;
+                `<p class="text-xs mt-2">Kontrolle: Summe der Auflagerkräfte = ${fmt(dlt.auflager.reduce((a, b) => a + b, 0), 2)} kN = Gesamtlast ${fmt(dlt.totalLoad, 2)} kN ✓</p>` +
+                `<p class="text-xs mt-2">Weiter mit „Neue Aufgabe“.</p>`;
             zeichneUebung(dlt);
 
-            if (!aufgabe.geprueft) {
-                aufgabe.geprueft = true;
-                sessionLog6.push({
-                    zeit: new Date().toLocaleTimeString('de-DE'),
-                    aufgabe: `${t.name}, L = ${fmt(L, 2)} m, ${t.last} = ${fmt(wert)} ${t.last === 'q' ? 'kN/m' : 'kN'}`,
-                    details, richtig, gesamt: 4
-                });
-                document.getElementById('logCount6').textContent = sessionLog6.length;
-                document.getElementById('btnExportLog6').disabled = false;
-            }
+            aufgabe.geprueft = true;
+            sessionLog6.push({
+                zeit: new Date().toLocaleTimeString('de-DE'),
+                aufgabe: `${t.name}, L = ${fmt(L, 2)} m, ${t.last} = ${fmt(wert)} ${t.last === 'q' ? 'kN/m' : 'kN'}`,
+                details, richtig, gesamt: 4
+            });
+            document.getElementById('logCount6').textContent = sessionLog6.length;
+            document.getElementById('btnExportLog6').disabled = false;
+            learningProgress.save();   // Protokoll bei aktivem „Fortschritt speichern“ sofort sichern
         });
 
         document.getElementById('btnExportLog6').addEventListener('click', () => {
@@ -1205,16 +1207,22 @@
 
         baueFeldEingaben();
 
-        // Lernfortschritt (optional, nur auf diesem Gerät)
+        // Lernfortschritt (optional, nur auf diesem Gerät): Übungsprotokoll und eigenes System.
         // Die Eingaben für Feld 3 entstehen erst bei „3 Felder“ – deshalb Feldwerte selbst sichern und wiederherstellen
-        initLearningProgress(7, {
+        const learningProgress = initLearningProgress(7, {
             capture: () => {
                 const werte = {};
                 document.querySelectorAll('#feldEingaben input').forEach(i => { werte[i.id] = i.value; });
-                return { felder: felderSelect.value, werte };
+                return { felder: felderSelect.value, werte, sessionLog6 };
             },
             restore: data => {
-                if (!data || !data.felder) return;
+                if (!data) return;
+                if (Array.isArray(data.sessionLog6)) {
+                    sessionLog6 = data.sessionLog6;
+                    document.getElementById('logCount6').textContent = sessionLog6.length;
+                    document.getElementById('btnExportLog6').disabled = sessionLog6.length === 0;
+                }
+                if (!data.felder) return;
                 felderSelect.value = data.felder;
                 baueFeldEingaben();
                 Object.entries(data.werte || {}).forEach(([id, wert]) => {

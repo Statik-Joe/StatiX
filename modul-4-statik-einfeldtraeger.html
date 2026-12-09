@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=7920d0798b">
+    <link rel="stylesheet" href="tailwind.min.css?v=781259b928">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
 </head>
 <body data-modul="4" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
@@ -48,7 +48,7 @@
                 <p class="text-sm text-slate-500 mt-1">Interaktive Baustatik: Verschiebe Lasten per Drag & Drop oder passe sie über das Panel an.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <a class="lab-mobile-only" href="#statikCanvas">Zur Zeichnung ↓</a>
+                <a class="lab-mobile-only" href="#ergebnisKarte">Zur Zeichnung ↓</a>
                 <button id="btnExport" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-lg shadow transition-colors text-sm flex items-center gap-2">
                     📥 Grafik-Export (PNG)
                 </button>
@@ -66,7 +66,7 @@
             <div id="controlPanel" class="lg:col-span-4 space-y-6 max-h-[calc(100vh-140px)] overflow-y-auto pr-2">
                 <!-- Muster-Szenarien / Presets -->
                 <div class="p-4 bg-gradient-to-r from-teal-50 to-indigo-50 rounded-xl border border-slate-200 shadow-sm">
-                    <details id="teacherTools" class="lab-teacher-tools" open>
+                    <details id="teacherTools" class="lab-teacher-tools">
                         <summary class="lab-teacher-summary">Lehrkraftmodus</summary>
                         <p class="lab-teacher-description">Szenario für die Vorführung wählen oder das System auf den Startzustand zurücksetzen.</p>
                         <label for="presetSelect" class="lab-teacher-label">Unterrichtsszenario</label>
@@ -152,7 +152,7 @@
                     <div id="punktListe" class="space-y-4"></div>
                     <p id="punktLeer" class="hidden text-xs text-slate-500">Keine Einzellast. Mit „+ Einzellast“ kannst du eine hinzufügen.</p>
                     <button type="button" id="btnAddPunkt" class="w-full border-2 border-dashed border-slate-300 hover:border-teal-500 hover:text-teal-700 text-slate-600 font-bold text-sm rounded-lg py-2 transition-colors">+ Einzellast hinzufügen</button>
-                    <p class="text-[10px] text-slate-400">Winkel zur Trägerachse: 0° rechts, 90° unten, 180° links, 270° oben.</p>
+                    <p class="text-[10px] text-slate-400">Winkel zur Trägerachse im Uhrzeigersinn: 0° rechts, 90° unten, 180° links, 270° oben (anders als in Modul 1, dort zeigt 90° wie in der Mathematik nach oben).</p>
                 </div>
 
                 <!-- Skalierung & Darstellungsoptionen -->
@@ -166,24 +166,25 @@
                         <input type="range" id="diagramScale" min="0.2" max="2.5" step="0.05" value="1" class="w-full accent-teal-600">
                     </div>
                     <div class="flex items-center justify-between border-t border-slate-200 pt-3">
-                        <label for="show_x0" class="text-sm font-bold text-slate-700">Feld- und Stützmomente in der Zeichnung markieren</label>
+                        <label for="show_x0" class="text-sm font-bold text-slate-700">Werte an der V- und M-Linie anzeigen <span class="block text-xs font-normal text-slate-500">V an Sprüngen und Knicken, M unter den Lasten, Feld- und Stützmomente</span></label>
                         <input type="checkbox" id="show_x0" checked class="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-teal-500">
                     </div>
                 </div>
 
-                <!-- Auflager-Ergebnisse -->
-                <div class="bg-teal-50 p-4 rounded-xl border border-teal-100 shadow-inner">
-                    <h2 class="font-extrabold text-teal-800 text-lg mb-2 flex items-center gap-2">
-                        🔔 Berechnungsergebnisse
-                    </h2>
-                    <div id="output" class="space-y-1 text-teal-950 text-sm" role="status" aria-live="polite">
-                        <!-- Wird dynamisch befüllt -->
-                    </div>
-                </div>
             </div>
             
             <!-- Canvas und Rechenweg rechts -->
             <div class="lg:col-span-8 space-y-6 lg:sticky lg:top-6">
+                <!-- Ergebnisse direkt über der Zeichnung: beim Ziehen der Lasten immer im Blick -->
+                <div id="ergebnisKarte" class="bg-teal-50 px-4 py-3 rounded-xl border border-teal-100 shadow-inner">
+                    <h2 class="font-extrabold text-teal-800 text-base mb-1 flex items-center gap-2">
+                        🔔 Berechnungsergebnisse
+                    </h2>
+                    <div id="output" class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 text-teal-950 text-sm" role="status" aria-live="polite">
+                        <!-- Wird dynamisch befüllt -->
+                    </div>
+                </div>
+
                 <!-- Statik Canvas mit Sonde -->
                 <div class="relative">
                     <canvas id="statikCanvas" width="900" height="900" data-responsive="1" role="img" aria-describedby="output rechenweg" aria-label="Einfeldträger mit Lasten sowie Querkraft- und Biegemomentdiagrammen. Auflagerkräfte, Querkraft und Moment erscheinen in den Ergebnissen."></canvas>
@@ -267,8 +268,8 @@
             <h3>System und Belastung</h3>
             <table><tbody id="teacherPrintInputs"></tbody></table>
             <figure id="teacherPrintFigure">
-                <img id="teacherPrintDiagram" alt="Berechnetes Trägersystem sowie Querkraft- und Momentenverlauf">
-                <figcaption>Trägersystem mit Querkraft- und Momentenverlauf</figcaption>
+                <img id="teacherPrintDiagram" alt="Trägersystem mit Lasten und Bemaßung">
+                <figcaption id="teacherPrintCaption">Trägersystem mit Querkraft- und Momentenverlauf</figcaption>
             </figure>
             <section id="teacherPrintSolution">
                 <h3>Ergebnisse</h3>
@@ -276,34 +277,39 @@
             </section>
             <section id="teacherPrintWorkArea">
                 <h3>Arbeitsbereich</h3>
-                <p>Auflagerkräfte: A = ____________________ kN &nbsp; B = ____________________ kN</p>
-                <p>Maximale Querkraft: V<sub>max</sub> = ____________________ kN</p>
-                <p>Maximales Biegemoment: M<sub>max</sub> = ____________________ kNm</p>
+                <!-- Felder mit den Bezeichnungen des gewählten Verfahrens, siehe printWorksheet() -->
+                <div id="teacherPrintFields"></div>
                 <div class="teacher-print-lines"></div>
             </section>
         </section>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.12"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.13"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         const canvas = document.getElementById('statikCanvas');
         const ctx = canvas.getContext('2d');
         // Zeichnung wächst mit der Bildschirmbreite mit (labor.js). Die Höhe wächst, wenn sich Lasten stapeln.
         let zeichenHoehe = 900;
         const statikZeichnung = responsiveCanvas(canvas, () => zeichenHoehe, () => calculate(), { maxBreite: 900 });
-        // Desktop: Die Eingabespalte ist genau so hoch wie die Zeichnung daneben und scrollt darin.
+        // Desktop: Die Eingabespalte ist genau so hoch wie Ergebnisse und Zeichnung daneben und scrollt darin.
         // Unter 1024 px stehen beide untereinander, dann ohne eigenen Scrollbereich (siehe labor.css).
         const controlPanel = document.getElementById('controlPanel');
+        const ergebnisKarte = document.getElementById('ergebnisKarte');
         function panelHoeheAnpassen() {
             if (window.matchMedia('(min-width: 1024px)').matches) {
-                controlPanel.style.maxHeight = Math.max(480, Math.round(canvas.getBoundingClientRect().height)) + 'px';
+                const hoehe = canvas.getBoundingClientRect().bottom - ergebnisKarte.getBoundingClientRect().top;
+                controlPanel.style.maxHeight = Math.max(480, Math.round(hoehe)) + 'px';
             } else {
                 controlPanel.style.maxHeight = '';
             }
         }
-        if (typeof ResizeObserver !== 'undefined') new ResizeObserver(panelHoeheAnpassen).observe(canvas);
+        if (typeof ResizeObserver !== 'undefined') {
+            const beobachter = new ResizeObserver(panelHoeheAnpassen);
+            beobachter.observe(canvas);
+            beobachter.observe(ergebnisKarte);
+        }
         window.addEventListener('resize', panelHoeheAnpassen);
 
         // Gemeinsames Raster für Zeichnen und Ziehen: auf dem Handy schmalere Ränder
@@ -314,6 +320,7 @@
         }
         
         let lastMouseX = -1; // Speichert Mausposition für Sondenzeichnung
+        let zeichenModus = 'normal';   // 'leer': nur System und leere V-/M-Achsen (Arbeitsblatt ohne Lösung)
         let uebung = null;   // laufende Übungsaufgabe { aufgabe, geprueft } (siehe Übungsmodus weiter unten)
         function uebungAktiv() { return !!uebung && !uebung.geprueft; }
         let dragElements = []; // Liste der interaktiven Anfasser im Canvas
@@ -746,8 +753,35 @@
             ]);
             document.getElementById('teacherPrintSolution').hidden = !includeSolution;
             document.getElementById('teacherPrintWorkArea').hidden = includeSolution;
-            document.getElementById('teacherPrintFigure').hidden = !includeSolution;
-            document.getElementById('teacherPrintDiagram').src = canvas.toDataURL('image/png');
+
+            // Zeichnung: mit Lösung vollständig, sonst Systemskizze mit leeren Achsen zum Einzeichnen von V und M
+            const mausVorher = lastMouseX;
+            lastMouseX = -1;   // keine Sondenlinie im Ausdruck
+            zeichenModus = includeSolution ? 'normal' : 'leer';
+            calculate();
+            const bild = document.getElementById('teacherPrintDiagram');
+            bild.src = canvas.toDataURL('image/png');
+            bild.alt = includeSolution
+                ? 'Trägersystem mit Lasten sowie Querkraft- und Momentenverlauf'
+                : 'Trägersystem mit Lasten und leeren Achsen für Querkraft- und Momentenverlauf';
+            document.getElementById('teacherPrintCaption').textContent = includeSolution
+                ? 'Trägersystem mit Querkraft- und Momentenverlauf'
+                : 'Trägersystem – Querkraft- und Momentenverlauf selbst einzeichnen';
+            zeichenModus = 'normal';
+            lastMouseX = mausVorher;
+            calculate();
+
+            // Arbeitsbereich mit den Bezeichnungen des gewählten Verfahrens (Index Ed bei Bemessungswerten)
+            const b = bez();
+            const luecke = '______________';
+            const felder = [
+                `Auflagerkräfte: ${b.A} = ${luecke} kN &nbsp;&nbsp; ${b.B} = ${luecke} kN`,
+                `Maximale Querkraft: |${b.V}| = ${luecke} kN`,
+                `Feldmoment: ${b.MF} = ${luecke} kNm bei x₀ = ${luecke} m (V = 0)`
+            ];
+            if (document.getElementById('enable_kl').checked) felder.push(`Stützmoment: ${b.MA} = ${luecke} kNm`);
+            if (document.getElementById('enable_kr').checked) felder.push(`Stützmoment: ${b.MB} = ${luecke} kNm`);
+            document.getElementById('teacherPrintFields').innerHTML = felder.map(f => `<p>${f}</p>`).join('');
 
             const sheet = document.getElementById('teacherPrintSheet');
             sheet.classList.remove('hidden');
@@ -1009,7 +1043,7 @@
             const validationErrors = validateInputs({ L, L_kl, L_kr, kl_active, kr_active, lasten });
             if (validationErrors.length) {
                 document.getElementById('output').innerHTML = `
-                    <div class="lab-validation-error" role="alert">
+                    <div class="lab-validation-error sm:col-span-2" role="alert">
                         <p class="font-bold">Bitte Eingaben prüfen:</p>
                         <ul>${validationErrors.map(error => `<li>${error}</li>`).join('')}</ul>
                         <p>Berechnung und Diagramm werden erst nach Korrektur aktualisiert.</p>
@@ -1036,33 +1070,23 @@
             const B_rnd = Math.round(B * 100) / 100;
             const totalLoad = traeger.totalLoad;
 
-            document.getElementById('output').innerHTML = `
-                <div class="flex justify-between py-1 border-b border-teal-200/50">
-                    <span class="font-semibold">Horizontalauflager ${bez().Ah}:</span>
-                    <span class="font-extrabold text-teal-900">${fmt(A_h, 2)} kN</span>
-                </div>
-                <div class="flex justify-between py-1 border-b border-teal-200/50">
-                    <span class="font-semibold">Auflagerkraft ${bez().A}:</span>
-                    <span class="font-extrabold text-teal-900">${fmt(A_rnd, 2)} kN</span>
-                </div>
-                <div class="flex justify-between py-1 border-b border-teal-200/50">
-                    <span class="font-semibold">Auflagerkraft ${bez().B}:</span>
-                    <span class="font-extrabold text-teal-900">${fmt(B_rnd, 2)} kN</span>
-                </div>
-                <div class="flex justify-between py-1 pt-2">
-                    <span class="font-semibold text-slate-500">Gesamtlast (vertikal)${bez().last}:</span>
-                    <span class="font-bold text-slate-700">${fmt(totalLoad, 2)} kN</span>
-                </div>
-            `;
-
-            // Feld- und Stützmomente mit Vorzeichen (statik-core.js) – auch im Ergebnisfeld
+            // Feld- und Stützmomente mit Vorzeichen (statik-core.js)
             const momente = momenteEinfeldtraeger(traeger, L, -L_kl, L + L_kr);
             momente_global = momente;
-            document.getElementById('output').insertAdjacentHTML('beforeend', momentZeilen(momente, kl_active, kr_active).map(([name, wert]) => `
-                <div class="flex justify-between gap-2 py-1 border-t border-teal-200/50">
-                    <span class="font-semibold">${name}:</span>
-                    <span class="font-extrabold text-teal-900 text-right">${wert}</span>
-                </div>`).join(''));
+
+            // Ergebnisfeld über der Zeichnung: Auflagerkräfte, dann Momente, zuletzt die Kontrollwerte.
+            // Auf breiten Bildschirmen zweispaltig, das Feldmoment über die ganze Breite.
+            const zeile = (name, wert, art) => `
+                <div class="flex justify-between gap-3 py-1 border-b border-teal-200/50${art === 'breit' ? ' sm:col-span-2' : ''}">
+                    <span class="${art === 'leise' ? 'text-slate-500' : 'font-semibold'}">${name}:</span>
+                    <span class="${art === 'leise' ? 'font-bold text-slate-600' : 'font-extrabold text-teal-900'} text-right">${wert}</span>
+                </div>`;
+            document.getElementById('output').innerHTML =
+                zeile(`Auflagerkraft ${bez().A}`, `${fmt(A_rnd, 2)} kN`) +
+                zeile(`Auflagerkraft ${bez().B}`, `${fmt(B_rnd, 2)} kN`) +
+                momentZeilen(momente, kl_active, kr_active).map(([name, wert], i) => zeile(name, wert, i === 0 ? 'breit' : '')).join('') +
+                zeile(`Gesamtlast${bez().last} = ${bez().A} + ${bez().B}`, `${fmt(totalLoad, 2)} kN`, 'leise') +
+                zeile(`Horizontalauflager ${bez().Ah}`, `${fmt(A_h, 2)} kN`, 'leise');
 
             // Schnittgrößenfunktion für x im Trägersystem
             const getSchnittgroessen = traeger.schnitt;
@@ -1080,23 +1104,40 @@
             totalLoad_global = totalLoad;
             L_global = L;
 
-            // Didaktischen Rechenweg generieren
-            generateDidacticPathway(kl_active, kr_active, A_rnd, B_rnd, A_h, maxM, maxX0, momente);
+            // Didaktischen Rechenweg mit Zahlen generieren (statik-core.js)
+            const rw = rechenwegEinfeldtraeger({ L, pointLoads, udls });
+            generateDidacticPathway(kl_active, kr_active, A_rnd, B_rnd, A_h, maxM, maxX0, momente, rw, lasten, L);
 
             // Übung läuft: Ergebnisse und Rechenweg verbergen, bis geprüft wurde
             if (uebungAktiv()) {
-                document.getElementById('output').innerHTML = '<p class="font-semibold">🔒 Die Ergebnisse erscheinen nach dem Prüfen.</p>';
+                document.getElementById('output').innerHTML = '<p class="font-semibold sm:col-span-2">🔒 Die Ergebnisse erscheinen nach dem Prüfen.</p>';
                 document.getElementById('rechenweg').innerHTML = '<p class="font-sans text-slate-500">Der Rechenweg erscheint nach dem Prüfen – rechne zuerst selbst.</p>';
             }
 
             // Canvas zeichnen
             // Stützstellen der Diagramme inkl. Punkten direkt neben jeder Sprungstelle (senkrechte Q-Sprünge)
             const diagrammX = diagrammStellen(traeger, -L_kl, L + L_kr, 0.05);
-            drawSystem(L, L_kl, L_kr, kl_active, kr_active, lasten, getSchnittgroessen, maxM, maxX0, diagrammX);
+            drawSystem(L, L_kl, L_kr, kl_active, kr_active, lasten, getSchnittgroessen, maxM, maxX0, diagrammX, traeger.kritischeStellen);
         }
 
         // Didaktischen Rechenweg generieren
-        function generateDidacticPathway(kl_active, kr_active, A_rnd, B_rnd, A_h, maxM, maxX0, momente) {
+        // Rechenweg mit den Zahlen des aktuellen Systems (statik-core.js: rechenwegEinfeldtraeger), so wie man
+        // ihn von Hand aufschreibt: Lasten → ΣM um B und A → Kontrolle → Stelle V = 0 → Feld- und Stützmomente.
+        function generateDidacticPathway(kl_active, kr_active, A_rnd, B_rnd, A_h, maxM, maxX0, momente, rw, lasten, L) {
+            const b = bez();
+            const f2 = x => fmt(x, 2);   // Endergebnisse
+            // Zwischenwerte mit bis zu 4 Nachkommastellen ohne Nullen am Ende (89,625 statt 89,63), damit die
+            // Rechnung auch nachgerechnet aufgeht; negative Werte in einer Rechnung in Klammern
+            const zw = x => { const t = fmt(x, 4); return t.indexOf(',') >= 0 ? t.replace(/0+$/, '').replace(/,$/, '') : t; };
+            const z = x => (x < 0 ? `(${zw(x)})` : zw(x));
+            const schraeg = i => Math.abs(lasten.points[i].alpha - 90) > 1e-9;
+            const lastName = t => t.art === 'F'
+                ? `F<sub>${lasten.points[t.index].nr}${schraeg(t.index) ? ',v' : ''}</sub>`
+                : `F<sub>q${lasten.udls[t.index].nr}</sub>`;
+            const qName = t => `q<sub>${lasten.udls[t.index].nr}</sub>`;
+            const kasten = inhalt => `<div class="bg-slate-50 p-2 rounded font-bold text-slate-800">${inhalt}</div>`;
+            const formel = inhalt => `<div class="text-slate-400">${inhalt}</div>`;
+
             let pathHtml = "";
 
             // Schritt 1: Statische Bestimmtheit prüfen
@@ -1112,39 +1153,98 @@
                 </div>
             `;
 
-            // Schritt 2: Auflagerkräfte herleiten
+            // Schritt 2: Auflagerkräfte mit Zahlen
+            const lastZeilen = rw.lasten.map(t => {
+                if (t.art === 'F') {
+                    const p = lasten.points[t.index];
+                    const herleitung = schraeg(t.index) ? ` = ${fmt(p.F)} · sin(${fmt(p.alpha)}°)` : '';
+                    return `<div>${lastName(t)}${herleitung} = ${zw(t.R)} kN bei x = ${zw(t.xs)} m</div>`;
+                }
+                return `<div>${lastName(t)} = ${qName(t)} · l = ${z(t.q)} · ${zw(t.l)} = ${zw(t.R)} kN bei x<sub>S</sub> = ${zw(t.xs)} m</div>`;
+            }).join('') || '<div>keine Lasten</div>';
+            // Σ F · Hebelarm: Lasten ohne Hebelarm (genau im Drehpunkt) entfallen
+            const momentSumme = arm => {
+                const terme = rw.lasten.filter(t => Math.abs(arm(t)) > 1e-9);
+                return {
+                    text: terme.map(t => `${z(t.R)} · ${z(arm(t))}`).join(' + ') || '0',
+                    wert: terme.reduce((sum, t) => sum + t.R * arm(t), 0)
+                };
+            };
+            const umB = momentSumme(t => L - t.xs);
+            const umA = momentSumme(t => t.xs);
+            const horizontal = lasten.points.filter(p => Math.abs(p.komponenten.horizontal) > 1e-9);
+            const zeileAh = horizontal.length
+                ? `ΣF<sub>x</sub> = 0: ${b.Ah} = −(${horizontal.map(p => `${fmt(p.F)} · cos(${fmt(p.alpha)}°)`).join(' + ')}) = <strong>${f2(A_h)} kN</strong>`
+                : `ΣF<sub>x</sub> = 0: keine waagerechten Lastanteile → ${b.Ah} = 0`;
             pathHtml += `
                 <div class="p-4 bg-white rounded-lg border border-slate-200">
-                    <div class="text-teal-600 font-bold mb-1">Schritt 2: Momentengleichgewicht um die Auflager</div>
+                    <div class="text-teal-600 font-bold mb-1">Schritt 2: Auflagerkräfte aus dem Gleichgewicht</div>
                     <div class="text-xs text-slate-600 space-y-2">
-                        <div>Wir verwenden bei schrägen Einzelkräften die Vertikalkomponente F<sub>v</sub> = F · sin(α) und drehen um Auflager A, um B zu berechnen:</div>
-                        <div class="bg-slate-50 p-2 rounded font-mono font-bold text-slate-800 text-center">
-                            B = [ Σ(F<sub>i</sub> · x<sub>i</sub>) + Σ(q<sub>j</sub> · l<sub>j</sub> · x<sub>S,j</sub>) ] / L
-                        </div>
-                        <div>Wir drehen um Auflager B, um A zu berechnen:</div>
-                        <div class="bg-slate-50 p-2 rounded font-mono font-bold text-slate-800 text-center">
-                            A = [ Σ(F<sub>i</sub> · (L − x<sub>i</sub>)) + Σ(q<sub>j</sub> · l<sub>j</sub> · (L − x<sub>S,j</sub>)) ] / L
-                        </div>
-                        <div class="text-slate-400">l<sub>j</sub> = belastete Länge der Streckenlast, x<sub>S,j</sub> = Lage ihrer Resultierenden (Schwerpunkt)</div>
-                        <div class="pt-2 text-indigo-700 font-bold">Ergebnis: ${bez().A} = ${fmt(A_rnd, 2)} kN | ${bez().B} = ${fmt(B_rnd, 2)} kN | ${bez().Ah} = ${fmt(A_h, 2)} kN</div>
+                        <div>Lasten mit ihren senkrechten Anteilen, Streckenlasten als Resultierende im Schwerpunkt (x von Auflager A aus gemessen):</div>
+                        <div class="bg-slate-50 p-2 rounded text-slate-800 space-y-0.5">${lastZeilen}</div>
+                        <div>ΣM um B = 0 – im Drehpunkt B hat die unbekannte Kraft B keinen Hebelarm:</div>
+                        ${formel(`${b.A} · L = Σ F · (L − x)`)}
+                        ${kasten(`${b.A} · ${zw(L)} = ${umB.text} = ${zw(umB.wert)} kNm → ${b.A} = ${zw(umB.wert)} / ${zw(L)} = ${f2(A_rnd)} kN`)}
+                        <div>ΣM um A = 0:</div>
+                        ${formel(`${b.B} · L = Σ F · x`)}
+                        ${kasten(`${b.B} · ${zw(L)} = ${umA.text} = ${zw(umA.wert)} kNm → ${b.B} = ${zw(umA.wert)} / ${zw(L)} = ${f2(B_rnd)} kN`)}
+                        <div>Kontrolle ΣF<sub>z</sub> = 0: ${b.A} + ${b.B} = ${z(rw.A)} + ${z(rw.B)} = ${zw(rw.A + rw.B)} kN = Summe der Lasten ${zw(rw.summe)} kN ✓</div>
+                        <div>${zeileAh}</div>
+                        <div class="pt-2 text-indigo-700 font-bold">Ergebnis: ${b.A} = ${f2(A_rnd)} kN | ${b.B} = ${f2(B_rnd)} kN | ${b.Ah} = ${f2(A_h)} kN</div>
                     </div>
                 </div>
             `;
 
-            // Schritt 3: Feld- und Stützmomente mit Vorzeichen
-            const zeilen3 = momentZeilen(momente, kl_active, kr_active)
-                .map(([name, wert]) => `<div>${name} = <strong class="text-amber-600">${wert}</strong></div>`).join('');
+            // Schritt 3: Stelle V = 0, Feldmoment und Stützmomente mit Zahlen
+            const zeilen3 = [];
+            const feld = rw.feld;
+            if (feld) {
+                if (feld.art === 'strecke') {
+                    const vText = feld.vTerme.map(t => {
+                        if (t.art === 'A') return z(t.wert);
+                        return ' − ' + (t.art === 'q' ? `${z(t.q)} · ${zw(t.l)}` : z(t.wert));
+                    }).join('');
+                    const vName = feld.vTerme.map(t => (t.art === 'A' ? b.A : t.art === 'q' ? ` − ${qName(t)} · l` : ` − ${lastName(t)}`)).join('');
+                    const s0 = Math.abs(feld.s) < 1e-9;   // Abschnitt beginnt am Auflager A: x statt (x − s)
+                    zeilen3.push(`<div>V wechselt zwischen x = ${zw(feld.s)} m und x = ${zw(feld.e)} m das Vorzeichen. Querkraft rechts von x = ${zw(feld.s)} m:</div>`);
+                    zeilen3.push(`<div>V(${zw(feld.s)}) = ${vName}${feld.vTerme.length > 1 ? ` = ${vText}` : ''} = ${zw(feld.Vs)} kN</div>`);
+                    zeilen3.push(`<div>In diesem Bereich wirkt q = ${zw(feld.qAbschnitt)} kN/m: V(x) = ${zw(feld.Vs)} − ${zw(feld.qAbschnitt)} · ${s0 ? 'x' : `(x − ${zw(feld.s)})`} = 0</div>`);
+                    zeilen3.push(`<div>→ x₀ = ${s0 ? '' : `${zw(feld.s)} + `}${zw(feld.Vs)} / ${zw(feld.qAbschnitt)} = <strong class="text-amber-600">${fmt(feld.x0, 2)} m</strong></div>`);
+                } else {
+                    zeilen3.push(`<div>V springt an der Einzellast bei x = ${zw(feld.x0)} m von ${zw(feld.Vlinks)} kN auf ${zw(feld.Vrechts)} kN, also von + nach − → <strong class="text-amber-600">x₀ = ${fmt(feld.x0, 2)} m</strong></div>`);
+                    if (feld.nullBis !== undefined) {
+                        zeilen3.push(`<div>Zwischen x = ${zw(feld.x0)} m und x = ${zw(feld.nullBis)} m ist V = 0: Das Moment ist dort konstant, jede Stelle in diesem Bereich ist maßgebend.</div>`);
+                    }
+                }
+                const mText = feld.mTerme.map((t, i) => {
+                    const faktoren = t.art === 'q' ? `${zw(Math.abs(t.q))} · ${zw(t.l)} · ${zw(t.arm)}` : `${zw(Math.abs(t.R))} · ${zw(t.arm)}`;
+                    const minus = t.beitrag < 0;
+                    return i === 0 ? (minus ? '−' : '') + faktoren : (minus ? ' − ' : ' + ') + faktoren;
+                }).join('') || '0';
+                zeilen3.push(`<div class="pt-1">${b.MF} = M(x₀) = Summe der Momente aller Kräfte links von x₀ (Kraft · Hebelarm bis x₀):</div>`);
+                zeilen3.push(`<div>${b.MF} = ${mText} = <strong class="text-amber-600">${f2(feld.M)} kNm</strong></div>`);
+            } else {
+                zeilen3.push(`<div>V wechselt im Feld nicht von + nach −: Es gibt kein Feldmoment an einer Stelle mit V = 0.</div>`);
+            }
+            const stuetz = (aktiv, name, sm, seite) => {
+                if (!aktiv) return;
+                if (!sm.terme.length) { zeilen3.push(`<div class="pt-1">${name} = 0 (keine Last auf dem ${seite} Kragarm)</div>`); return; }
+                const innen = sm.terme.map(t => (t.art === 'q' ? `${z(t.q)} · ${zw(t.l)} · ${zw(t.arm)}` : `${z(t.R)} · ${zw(t.arm)}`)).join(' + ');
+                zeilen3.push(`<div class="pt-1">${name} = −Σ Last · Abstand zum Auflager (Lasten auf dem ${seite} Kragarm) = −(${innen}) = <strong class="text-amber-600">${f2(sm.M)} kNm</strong></div>`);
+            };
+            stuetz(kl_active, b.MA, rw.MA, 'linken');
+            stuetz(kr_active, b.MB, rw.MB, 'rechten');
             pathHtml += `
                 <div class="p-4 bg-white rounded-lg border border-slate-200">
-                    <div class="text-teal-600 font-bold mb-1">Schritt 3: Feldmoment und Stützmomente</div>
+                    <div class="text-teal-600 font-bold mb-1">Schritt 3: Stelle V = 0, Feldmoment und Stützmomente</div>
                     <p class="text-xs text-slate-600 mb-2">
                         Das Feldmoment ist dort am größten, wo die Querkraft im Feld von + nach − wechselt (V(x₀) = 0).
                         ${kl_active || kr_active ? 'Über einem Auflager mit Kragarm entsteht ein Stützmoment; es ist negativ (Zug oben).' : 'Ohne Kragarm sind die Momente über den Auflagern null.'}
                         Vorzeichen: positiv = Zug unten, negativ = Zug oben.
                     </p>
-                    <div class="bg-slate-50 p-2.5 rounded font-mono text-xs text-slate-800 space-y-1">
-                        ${zeilen3}
-                        <div class="pt-1 border-t border-slate-200">Betragsgrößtes Moment (für den Spannungsnachweis in Modul 6): |${bez().M}| = ${fmt(Math.abs(maxM), 2)} kNm bei x = ${fmt(maxX0, 2)} m</div>
+                    <div class="bg-slate-50 p-2.5 rounded text-xs text-slate-800 space-y-1">
+                        ${zeilen3.join('')}
+                        <div class="pt-1 border-t border-slate-200">Betragsgrößtes Moment (für den Spannungsnachweis in Modul 6): |${b.M}| = ${f2(Math.abs(maxM))} kNm bei x = ${f2(maxX0)} m</div>
                     </div>
                 </div>
             `;
@@ -1182,7 +1282,7 @@
 
         const BASE_CANVAS_HEIGHT = 900; // Höhe ohne zusätzlichen Platz für gestapelte Lasten
 
-        function drawSystem(L, L_kl, L_kr, kl_active, kr_active, lasten, getSchnittgroessen, maxM, maxX0, diagrammX) {
+        function drawSystem(L, L_kl, L_kr, kl_active, kr_active, lasten, getSchnittgroessen, maxM, maxX0, diagrammX, kritischeStellen) {
             const totalLength = L_kl + L + L_kr;
             const { W, paddingX, drawWidth } = zeichenRaster();
 
@@ -1363,8 +1463,76 @@
                 return;
             }
 
+            // Arbeitsblatt ohne Lösung: leere Achsen für V und M zum Selbsteinzeichnen, senkrechte Hilfslinien
+            // an Auflagern, Einzellasten und Rändern der Streckenlasten (wie auf einem Prüfungsblatt)
+            if (zeichenModus === 'leer') {
+                const hilfsStellen = [...new Set([-L_kl, L + L_kr, ...kritischeStellen])].filter(x => x >= -L_kl && x <= L + L_kr);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                hilfsStellen.forEach(x => {
+                    ctx.beginPath();
+                    ctx.moveTo(getPixelX(x), beamY + 40);
+                    ctx.lineTo(getPixelX(x), 730 + 110);
+                    ctx.stroke();
+                });
+                ctx.setLineDash([]);
+                [[450, '#0284c7', 'Querkraftverlauf V(x) [kN]'], [730, '#ea580c', 'Biegemomentenverlauf M(x) [kNm]']].forEach(([y, farbe, titel]) => {
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(getPixelX(-L_kl), y);
+                    ctx.lineTo(getPixelX(L + L_kr), y);
+                    ctx.stroke();
+                    ctx.fillStyle = farbe;
+                    ctx.font = 'bold 14px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(titel, Math.max(10, paddingX - 40), y - 120);
+                });
+                ctx.restore();
+                return;
+            }
+
             // Diagramm-Skalierungsfaktor
             const userScale = parseFloat(document.getElementById('diagramScale').value);
+
+            // Beschriftungen an den Verläufen ohne Überlappung: belegte Bereiche merken, Überlappendes weglassen
+            const zeigeWerte = document.getElementById('show_x0').checked;
+            const belegt = [];
+            function belege(links, oben, breite, hoehe) {
+                const box = { l: links - 3, r: links + breite + 3, o: oben, u: oben + hoehe };
+                if (belegt.some(k => box.l < k.r && box.r > k.l && box.o < k.u && box.u > k.o)) return false;
+                belegt.push(box);
+                return true;
+            }
+            // Zahl an einer Linie (V oder M) bei x: links davon ('right'), rechts davon ('left') oder mittig.
+            // Die Linie wird über die ganze Breite der Zahl abgetastet, damit die Zahl sie nirgends berührt –
+            // auch dort, wo die Linie steil ist (schmale Zeichnung auf dem Handy).
+            function wertAnLinie(text, x, ausrichtung, linieY, oberhalb) {
+                ctx.font = 'bold 11px sans-serif';
+                const breite = ctx.measureText(text).width;
+                const px = getPixelX(x);
+                let links = ausrichtung === 'right' ? px - 4 - breite : ausrichtung === 'center' ? px - breite / 2 : px + 4;
+                links = Math.min(Math.max(links, 2), W - breite - 2);
+                let yMin = Infinity, yMax = -Infinity;
+                for (let i = 0; i <= 6; i++) {
+                    const xs = (links + (i / 6) * breite - paddingX) / drawWidth * totalLength - L_kl;
+                    const y = linieY(Math.min(Math.max(xs, -L_kl), L + L_kr));
+                    yMin = Math.min(yMin, y);
+                    yMax = Math.max(yMax, y);
+                }
+                let y = oberhalb ? yMin - 5 : yMax + 14;
+                if (!belege(links, y - 11, breite, 14)) {
+                    y += oberhalb ? -13 : 13;   // Platz belegt: einmal etwas weiter von der Linie weg versuchen
+                    if (!belege(links, y - 11, breite, 14)) return false;
+                }
+                ctx.textAlign = 'left';
+                ctx.fillText(text, links, y);
+                return true;
+            }
+            // Querkraft links und rechts einer Stelle (Sprung) bzw. an der Stelle selbst (Knick)
+            const wertStellen = [...new Set([-L_kl, L + L_kr, ...kritischeStellen])]
+                .filter(x => x >= -L_kl && x <= L + L_kr).sort((a, b) => a - b);
 
             // ============================================
             // QUERKRAFT DIAGRAMM (Y-Mitte = 450)
@@ -1417,8 +1585,24 @@
             ctx.closePath();
             ctx.fill();
 
-            // Nullstellen-Marker zeichnen (wo die Querkraft die Achse quert)
-            ctx.fillStyle = '#cbd5e1';
+            // Werte an der Querkraftlinie: an jedem Sprung (Auflager, Einzellast) links und rechts davon,
+            // an Knicken (Rand einer Streckenlast) der Wert selbst – oberhalb positiver, unterhalb negativer Werte
+            if (zeigeWerte) {
+                belege(Math.max(10, paddingX - 40), qDiagramY - 136, 200, 20);   // Titel freihalten
+                const d = 1e-7;
+                const linieV = x => qDiagramY - getSchnittgroessen(x).Q * qScaleFactor;
+                ctx.fillStyle = '#075985';
+                wertStellen.forEach(x => {
+                    const vl = x > -L_kl ? getSchnittgroessen(x - d).Q : 0;
+                    const vr = x < L + L_kr ? getSchnittgroessen(x + d).Q : 0;
+                    if (Math.abs(vl - vr) > 1e-6) {
+                        if (Math.abs(vl) > 1e-6) wertAnLinie(fmt(vl, 2), x, 'right', linieV, vl >= 0);
+                        if (Math.abs(vr) > 1e-6) wertAnLinie(fmt(vr, 2), x, 'left', linieV, vr >= 0);
+                    } else if (Math.abs(vl) > 1e-6) {
+                        wertAnLinie(fmt(vl, 2), x, 'center', linieV, vl >= 0);
+                    }
+                });
+            }
 
             // ============================================
             // MOMENTEN DIAGRAMM (Y-Mitte = 730)
@@ -1471,7 +1655,8 @@
             ctx.fill();
 
             // Feld- und Stützmomente markieren (mit Vorzeichen)
-            if (document.getElementById('show_x0').checked && momente_global) {
+            if (zeigeWerte) belege(Math.max(10, paddingX - 40), mDiagramY - 136, 240, 20);   // Titel freihalten
+            if (zeigeWerte && momente_global) {
                 const marken = [];
                 if (momente_global.feld) marken.push({ x: momente_global.feld.x0, M: momente_global.feld.M, name: bez().MFc, x0: true });
                 if (kl_active && Math.abs(momente_global.MA) > 1e-9) marken.push({ x: 0, M: momente_global.MA, name: bez().MAc });
@@ -1488,22 +1673,45 @@
                     // ein negatives Feldmoment unter der Nulllinie (dort ist an dieser Stelle immer Platz)
                     ctx.fillStyle = '#7c2d12';
                     ctx.font = 'bold 11px sans-serif';
-                    const beschriftung = `${mk.name} = ${fmt(mk.M, 1)} kNm`;
-                    let tx;
+                    const beschriftung = `${mk.name} = ${fmt(mk.M, 2)} kNm`;
+                    const breite = ctx.measureText(beschriftung.replace(/[_{}]/g, '')).width;
+                    let tx, links;
                     if (!mk.x0) {
                         // Stützmoment: mittig über bzw. unter der Spitze, innerhalb der Zeichnung gehalten
-                        const breite = ctx.measureText(beschriftung.replace(/[_{}]/g, '')).width;
                         ctx.textAlign = 'center';
                         tx = Math.min(Math.max(mx0, breite / 2 + 4), W - breite / 2 - 4);
+                        links = tx - breite / 2;
                     } else {
-                        const links = mx0 + 130 > W;
-                        ctx.textAlign = links ? 'right' : 'left';
-                        tx = links ? mx0 - 6 : mx0 + 6;
+                        const rechtsZuEng = mx0 + 140 > W;
+                        ctx.textAlign = rechtsZuEng ? 'right' : 'left';
+                        tx = rechtsZuEng ? mx0 - 6 : mx0 + 6;
+                        links = rechtsZuEng ? tx - breite : tx;
                     }
                     const ty = mk.M < 0 ? (mk.x0 ? mDiagramY + 18 : my0 - 10) : my0 + 20;
                     fillTextSub(ctx, beschriftung, tx, ty);
                     if (mk.x0) ctx.fillText(`x₀ = ${fmt(mk.x, 2)} m`, tx, ty + 14);
+                    belegt.push({ l: links - 3, r: links + breite + 3, o: ty - 12, u: ty + (mk.x0 ? 18 : 4) });
+                    belegt.push({ l: mx0 - 8, r: mx0 + 8, o: my0 - 8, u: my0 + 8 });   // Punkt
                     ctx.textAlign = 'left';
+                });
+
+                // Momente unter den Einzellasten und an den Rändern der Streckenlasten (dort knickt M bzw.
+                // wechselt die Krümmung) – das sind die Werte, die man von Hand an diesen Stellen ausrechnet
+                ctx.fillStyle = '#7c2d12';
+                wertStellen.forEach(x => {
+                    if (x <= -L_kl + 1e-9 || x >= L + L_kr - 1e-9) return;              // freie Enden: M = 0
+                    if (Math.abs(x) < 1e-9 && kl_active) return;                         // M_A ist schon markiert
+                    if (Math.abs(x - L) < 1e-9 && kr_active) return;                     // M_B ist schon markiert
+                    const M = getSchnittgroessen(x).M;
+                    if (Math.abs(M) < 1e-6) return;
+                    const px = getPixelX(x);
+                    const py = mDiagramY + M * mScaleFactor;
+                    const linieM = xs => mDiagramY + getSchnittgroessen(xs).M * mScaleFactor;
+                    if (wertAnLinie(fmt(M, 2), x, 'center', linieM, M < 0)) {
+                        ctx.beginPath();
+                        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                 });
             }
 

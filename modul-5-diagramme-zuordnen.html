@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=7920d0798b">
+    <link rel="stylesheet" href="tailwind.min.css?v=781259b928">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
     <style>
         .option-card {
@@ -228,9 +228,9 @@
         </div>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.12"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.13"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         // ================= Physik: geschlossene Formeln pro Systemtyp =================
         // Konvention wie in Modul 4: Querkraft V positiv nach oben, M positiv nach unten (Zugseite) aufgetragen.
@@ -266,6 +266,9 @@
                 Qs.push({ x, y: s.Q });
                 Ms.push({ x, y: s.M });
             });
+            // schnitt(x) zählt Lasten erst rechts davon: Am rechten Ende (Auflager B oder Einzellast am
+            // freien Kragarmende) fehlt sonst der Sprung auf null – V-Linie senkrecht schließen wie in Modul 4.
+            if (Math.abs(Qs[Qs.length - 1].y) > 1e-9) Qs.push({ x: xmax, y: 0 });
 
             return { xs, Qs, Ms, R_A, R_B, xmin, xmax };
         }
@@ -395,6 +398,8 @@
         let currentTask = null;
         let answered = false;
         let qSignFlipped = false;
+        // Intern heißt die Querkraft 'Q' (wie im Rechenkern), angezeigt wird sie wie in der Prüfung als V.
+        const verlaufName = typ => (typ === 'Q' ? 'V' : typ);
         let sessionLog4 = [];
 
         function generateTask() {
@@ -742,7 +747,7 @@
 
             sessionLog4.push({
                 zeit: new Date().toLocaleTimeString('de-DE'),
-                aufgabe: `[Teil A] L = ${fmt(currentTask.L)} m, ${describeSystem(currentTask)} → gesucht: ${currentTask.diagramType}(x)`,
+                aufgabe: `[Teil A] L = ${fmt(currentTask.L)} m, ${describeSystem(currentTask)} → gesucht: ${verlaufName(currentTask.diagramType)}(x)`,
                 details: [`Gewählt: ${explainKind(currentTask.options[idx].kind)}`],
                 richtig: isCorrect ? 1 : 0,
                 gesamt: 1
@@ -789,7 +794,7 @@
             const isGivenM = task.givenType === 'M';
             drawDiagram('givenCanvas', task.givenSeries, isGivenM, task.computed.xmin, task.computed.xmax, givenMax);
             document.getElementById('givenLabel').innerText =
-                isGivenM ? 'Gegeben: Momentenverlauf M(x)' : 'Gegeben: Querkraftverlauf Q(x)';
+                isGivenM ? 'Gegeben: Momentenverlauf M(x)' : 'Gegeben: Querkraftverlauf V(x)';
             document.getElementById('givenCanvas').setAttribute(
                 'aria-label',
                 `${isGivenM ? 'Momentenverlauf' : 'Querkraftverlauf'}. ${describeCurve(task.givenSeries)}`
@@ -860,7 +865,7 @@
 
             sessionLog4.push({
                 zeit: new Date().toLocaleTimeString('de-DE'),
-                aufgabe: `[Teil B] L = ${fmt(currentTaskB.params.L)} m, ${sysDetail} → gegeben: ${currentTaskB.givenType}(x), gesucht: ${currentTaskB.answerType}(x)`,
+                aufgabe: `[Teil B] L = ${fmt(currentTaskB.params.L)} m, ${sysDetail} → gegeben: ${verlaufName(currentTaskB.givenType)}(x), gesucht: ${verlaufName(currentTaskB.answerType)}(x)`,
                 details: [`Gewählt: ${explainKind(currentTaskB.options[idx].kind)}`],
                 richtig: isCorrect ? 1 : 0,
                 gesamt: 1

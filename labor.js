@@ -5,10 +5,16 @@
 // ==========================================================================
 
 // Zahl mit deutschem Dezimalkomma formatieren.
-// fmt(3.14159, 2) -> "3,14"   |   fmt(2.5) -> "2,5" (ohne feste Nachkommastellen)
+// fmt(3.14159, 2) -> "3,14"   |   fmt(2.5) -> "2,5" (ohne feste Nachkommastellen, höchstens 3)
+// Gerundet wird kaufmännisch wie mit dem Taschenrechner: Eine 5 an der ersten weggelassenen Stelle
+// rundet vom Betrag her auf (9,375 -> "9,38", -9,375 -> "-9,38", 1,005 -> "1,01"). toFixed() allein
+// rundet je nach binärer Darstellung mal ab, mal auf; der winzige Zuschlag (1 + 1e-12) gleicht das aus.
 function fmt(value, digits) {
     const num = Number(value);
-    let s = digits === undefined ? String(Math.round(num * 1000) / 1000) : num.toFixed(digits);
+    const stellen = digits === undefined ? 3 : digits;
+    const faktor = Math.pow(10, stellen);
+    const gerundet = Math.sign(num) * Math.round(Math.abs(num) * faktor * (1 + 1e-12)) / faktor;
+    let s = digits === undefined ? String(gerundet) : gerundet.toFixed(stellen);
     if (/^-0(\.0*)?$/.test(s)) s = s.slice(1); // "-0,0" vermeiden
     return s.replace('.', ',');
 }
@@ -402,6 +408,7 @@ function responsiveCanvas(canvas, hoehe, zeichne, optionen = {}) {
 //    Zeichnung formatfüllend skaliert; Ziehen per Maus/Finger funktioniert weiter. Esc beendet.
 // ==========================================================================
 (function initUnterrichtsansicht() {
+    if (typeof document === 'undefined') return;   // in Node (Tests) gibt es keine Seite
     const STORAGE_KEY = 'bautechnik-labor:praesentation';
     const root = document.documentElement;
 
@@ -485,3 +492,8 @@ function responsiveCanvas(canvas, hoehe, zeichne, optionen = {}) {
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
 })();
+
+// Für die automatischen Tests (Node): Formatierung prüfbar machen. Im Browser ohne Wirkung.
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { fmt };
+}

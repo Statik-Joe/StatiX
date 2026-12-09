@@ -30,10 +30,14 @@ const {
     erzeugeHebelAufgabe,
     querschnittswerte,
     biegespannung,
+    spannungsnachweis,
+    uebungsmomentSpannung,
     WERKSTOFFE_EC,
     KMOD,
     bemessungsfestigkeit,
-    momenteEinfeldtraeger
+    momenteEinfeldtraeger,
+    rechenwegEinfeldtraeger,
+    winkelAusKomponenten
 } = require('../statik-core.js');
 
 const nah = (ist, soll, tol = 0.02) =>
@@ -716,4 +720,124 @@ test('Nachweis nach Eurocode: Balken C24 10/20 cm, M_Ed = 9 kNm → σ_Ed = 13,5
     const fd = bemessungsfestigkeit(werkstoff('c24'), kmod('mittel'));
     assert.ok(sigma <= fd);
     nah(sigma / fd, 0.914, 0.001);
+});
+
+test('Spannungsnachweis mit den angezeigten Werten: 14,77 ≤ 14,77 ist erfüllt, Ausnutzung passt dazu (ROADMAP 13)', () => {
+    const fd = bemessungsfestigkeit(werkstoff('c24'), kmod('mittel'));   // 14,769… N/mm²
+    const knapp = spannungsnachweis(14.774, fd);                          // beide werden als 14,77 angezeigt
+    assert.equal(knapp.sigma, 14.77);
+    assert.equal(knapp.grenz, 14.77);
+    assert.equal(knapp.erfuellt, true);
+    nah(knapp.ausnutzung, 100, 1e-9);
+    const drueber = spannungsnachweis(14.776, fd);                        // 14,78 > 14,77
+    assert.equal(drueber.erfuellt, false);
+    assert.ok(drueber.ausnutzung > 100);
+    assert.equal(spannungsnachweis(1.005, 2).sigma, 1.01);                // kaufmännisch gerundet wie fmt()
+    nah(spannungsnachweis(13.5, fd).ausnutzung, 91.40, 0.005);            // 13,50 / 14,77
+    assert.equal(spannungsnachweis(5, 0).ausnutzung, 0);
+});
+
+test('Übungsmoment Modul 6: Raster 0,5 kNm, Ausnutzung nie zwischen 97 % und 103 %, mal erfüllt, mal nicht (ROADMAP 13)', () => {
+    let seed = 77;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    let erfuellt = 0, nicht = 0;
+    for (let i = 0; i < 2000; i++) {
+        const W = 50 + rnd() * 3000;                     // cm³
+        const grenz = [10, 11, 14.77, 16.62, 140, 235, 355][i % 7];
+        const M = uebungsmomentSpannung(W, grenz, rnd);
+        assert.ok(M >= 0.5 && Math.abs(M * 2 - Math.round(M * 2)) < 1e-9, `M = ${M}`);
+        const n = spannungsnachweis(biegespannung(M, W), grenz);
+        assert.ok(n.ausnutzung < 97 || n.ausnutzung > 103, `η = ${n.ausnutzung} % (W = ${W}, Grenzwert ${grenz})`);
+        if (n.erfuellt) erfuellt++; else nicht++;
+    }
+    assert.ok(erfuellt > 400 && nicht > 400, `erfüllt ${erfuellt}, nicht erfüllt ${nicht}`);
+});
+
+test('Aufgabengenerator, zwei Einzellasten: V zwischen den Lasten nie (fast) null, x₀ eindeutig (ROADMAP 12)', () => {
+    let seed = 2024;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (let i = 0; i < 300; i++) {
+        const a = erzeugeTraegerAufgabe(rnd, 'zwei-einzellasten');
+        const vMitte = a.traeger.schnitt((a.pointLoads[0].x + a.pointLoads[1].x) / 2).Q;
+        assert.ok(Math.abs(vMitte) >= 0.5, `V zwischen den Lasten = ${vMitte} kN`);
+    }
+});
+
+test('Rechenweg mit Zahlen: Mischlast – Auflager aus ΣM, x₀ aus V(s) − q · (x − s) = 0, M_F aus den Anteilen', () => {
+    // L = 10 m, q₁ = 5 kN/m (0 … 5 m), q₂ = 3 kN/m (5 … 10 m), F₁ = 15 kN bei 2 m, F₂ = 10 kN bei 7 m
+    const r = rechenwegEinfeldtraeger({
+        L: 10,
+        pointLoads: [{ F: 15, x: 2 }, { F: 10, x: 7 }],
+        udls: [{ q: 5, start: 0, end: 5 }, { q: 3, start: 5, end: 10 }]
+    });
+    nah(r.A, 37.5, 1e-9);
+    nah(r.B, 27.5, 1e-9);
+    nah(r.summe, 65, 1e-9);
+    // Momentensummen der Resultierenden ergeben die Auflagerkräfte
+    nah(r.lasten.reduce((s, l) => s + l.R * (10 - l.xs), 0) / 10, r.A, 1e-9);
+    nah(r.lasten.reduce((s, l) => s + l.R * l.xs, 0) / 10, r.B, 1e-9);
+    assert.equal(r.feld.art, 'strecke');
+    assert.equal(r.feld.s, 2);
+    assert.equal(r.feld.e, 5);
+    nah(r.feld.Vs, 12.5, 1e-9);                 // 37,5 − 15 − 5 · 2
+    assert.equal(r.feld.qAbschnitt, 5);
+    nah(r.feld.x0, 4.5, 1e-12);                  // 2 + 12,5 / 5, ohne Rundungsrest
+    nah(r.feld.M, 80.625, 1e-9);
+    nah(r.feld.mTerme.reduce((s, t) => s + t.beitrag, 0), 80.625, 1e-9);   // 37,5 · 4,5 − 15 · 2,5 − 5 · 4,5 · 2,25
+    assert.equal(r.MA.M, 0);
+    assert.equal(r.MB.M, 0);
+});
+
+test('Rechenweg mit Zahlen: Kragarm links und rechts – Stützmomente aus den Kragarmlasten', () => {
+    const system = {
+        L: 6,
+        pointLoads: [{ F: 10, x: -1.5 }, { F: 4, x: 7 }],
+        udls: [{ q: 3, start: -2, end: 8 }]
+    };
+    const r = rechenwegEinfeldtraeger(system);
+    const t = berechneTraeger(system);
+    nah(r.MA.M, -(10 * 1.5 + 3 * 2 * 1), 1e-9);  // −21 kNm
+    nah(r.MA.M, t.schnitt(0).M, 1e-9);
+    nah(r.MB.M, -(4 * 1 + 3 * 2 * 1), 1e-9);     // −10 kNm
+    nah(r.MB.M, t.schnitt(6).M, 1e-9);
+    assert.ok(r.feld);
+    nah(r.feld.M, t.schnitt(r.feld.x0).M, 1e-9);
+    nah(t.schnitt(r.feld.x0 - 1e-6).Q, 0, 1e-4);   // V(x₀) = 0
+});
+
+test('Rechenweg mit Zahlen: Sprung über null an einer Einzellast und V = 0 zwischen zwei gleichen Lasten', () => {
+    const r = rechenwegEinfeldtraeger({ L: 8, pointLoads: [{ F: 30, x: 3 }], udls: [] });
+    assert.equal(r.feld.art, 'sprung');
+    assert.equal(r.feld.x0, 3);
+    nah(r.feld.Vlinks, 30 * 5 / 8, 1e-9);
+    nah(r.feld.Vrechts, -30 * 3 / 8, 1e-9);
+    assert.equal(r.feld.nullBis, undefined);
+    const p = rechenwegEinfeldtraeger({ L: 8, pointLoads: [{ F: 20, x: 3 }, { F: 20, x: 5 }], udls: [] });
+    assert.equal(p.feld.art, 'sprung');
+    assert.equal(p.feld.x0, 3);
+    assert.equal(p.feld.nullBis, 5);
+    nah(p.feld.M, 60, 1e-9);
+    // Streckenlast mit Länge null wird ignoriert, Index der übrigen bleibt erhalten
+    const z = rechenwegEinfeldtraeger({ L: 4, pointLoads: [], udls: [{ q: 2, start: 1, end: 1 }, { q: 4, start: 0, end: 4 }] });
+    assert.deepEqual(z.lasten.map(l => l.index), [1]);
+    nah(z.feld.x0, 2, 1e-12);
+});
+
+test('Wirkungswinkel von Hand: Hilfswinkel und Quadrant ergeben denselben Winkel wie atan2 (Modul 1)', () => {
+    const r = winkelAusKomponenten(-30, 40);                 // II. Quadrant
+    assert.equal(r.quadrant, 2);
+    nah(r.hilfswinkel, 53.13, 0.01);                          // arctan(40 / 30)
+    nah(r.phi, 126.87, 0.01);                                 // 180° − 53,13°
+    assert.equal(winkelAusKomponenten(0, 0), null);
+    assert.equal(winkelAusKomponenten(5, 0).phi, 0);
+    assert.equal(winkelAusKomponenten(0, 5).phi, 90);
+    assert.equal(winkelAusKomponenten(-5, 0).phi, 180);
+    assert.equal(winkelAusKomponenten(0, -5).phi, 270);
+    for (let a1 = 0; a1 < 360; a1 += 17) {
+        for (let a2 = 0; a2 < 360; a2 += 23) {
+            const k = addiereKraefte(50, a1, 80, a2);
+            const w = winkelAusKomponenten(k.frx, k.fry);
+            if (w) assert.ok(winkelAbstand(w.phi, k.ang) < 1e-9, `α₁ = ${a1}°, α₂ = ${a2}°`);
+        }
+    }
 });

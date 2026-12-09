@@ -29,7 +29,7 @@
             }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
         })();
     </script>
-    <link rel="stylesheet" href="tailwind.min.css?v=7920d0798b">
+    <link rel="stylesheet" href="tailwind.min.css?v=781259b928">
     <link rel="stylesheet" href="labor.css?v=3c4268ad6b">
 </head>
 <body data-modul="6" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
@@ -294,7 +294,7 @@
                             </div>
                         </div>
                         <p class="text-xs text-slate-500">Rundungstoleranz 2 %.</p>
-                        <button id="btnCheck5" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors">
+                        <button id="btnCheck5" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                             Prüfen
                         </button>
                         <div id="checkResult5" class="hidden text-center font-bold text-sm p-3 rounded-lg"></div>
@@ -312,9 +312,9 @@
         </div>
     </div>
 
-    <script src="labor.js?v=c896ff32f6"></script>
-    <script src="version.js?v=3.12"></script>
-    <script src="statik-core.js?v=e77eaedd41"></script>
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=3.13"></script>
+    <script src="statik-core.js?v=97940ff201"></script>
     <script>
         const canvas = document.getElementById('qsCanvas');
         const ctx = canvas.getContext('2d');
@@ -434,6 +434,14 @@
             }
         }
 
+        // Ausnutzung mit einer Nachkommastelle; knapp über 100 % so viele Stellen, dass „nicht erfüllt“ sichtbar bleibt
+        function ausnutzungText(eta, erfuellt) {
+            let stellen = 1;
+            let text = fmt(eta, stellen);
+            while (!erfuellt && stellen < 4 && text === fmt(100, stellen)) text = fmt(eta, ++stellen);
+            return text;
+        }
+
         function update() {
             const qv = getQuerschnittswerte();
             const M = parseFloat(qs_m.value); // kNm
@@ -462,7 +470,10 @@
 
             // σ [N/mm²] = 1000 · M [kNm] / W [cm³]  (1 kNm = 10⁶ Nmm, 1 cm³ = 10³ mm³)
             const sigma = biegespannung(M, qv.W);
-            const ausnutzung = sigZul > 0 ? (sigma / sigZul) * 100 : 0;
+            // Nachweis mit den angezeigten, auf 2 Stellen gerundeten Werten (wie von Hand gerechnet)
+            const nachweis = spannungsnachweis(sigma, sigZul);
+            const ausnutzung = nachweis.ausnutzung;
+            const erfuellt = nachweis.erfuellt;
 
             // Formeltext je nach Typ
             const formulaEl = document.getElementById('rw_formula_i');
@@ -480,18 +491,17 @@
             document.getElementById('rw_m_nmm').innerText = Math.round(M * 1e6).toLocaleString('de-DE');
             document.getElementById('rw_w_mm').innerText = Math.round(qv.W * 1000).toLocaleString('de-DE');
             document.getElementById('rw_sigma').innerText = fmt(sigma, 2);
-            document.getElementById('rw_ausnutzung').innerText = fmt(ausnutzung, 1);
+            document.getElementById('rw_ausnutzung').innerText = ausnutzungText(ausnutzung, erfuellt);
 
             // Ausnutzungsgrad-Balken
             const barPct = Math.min(100, ausnutzung);
             const bar = document.getElementById('ausnutzungBar');
             bar.style.width = barPct + '%';
-            bar.className = 'h-full transition-all duration-300 ' + (ausnutzung <= 100 ? (ausnutzung > 90 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-rose-600');
-            document.getElementById('ausnutzungLabel').innerText = fmt(ausnutzung, 1) + ' %';
+            bar.className = 'h-full transition-all duration-300 ' + (erfuellt ? (ausnutzung > 90 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-rose-600');
+            document.getElementById('ausnutzungLabel').innerText = ausnutzungText(ausnutzung, erfuellt) + ' %';
 
             // Nachweis-Box
             const box = document.getElementById('nachweisBox');
-            const erfuellt = sigma <= sigZul;
             box.className = 'p-5 rounded-2xl border-2 shadow-sm text-center ' + (erfuellt ? 'bg-emerald-50 border-emerald-300' : 'bg-rose-50 border-rose-300');
             document.getElementById('nachweisLabel').className = 'text-sm font-bold tracking-wide mb-1 ' + (erfuellt ? 'text-emerald-700' : 'text-rose-700');
             document.getElementById('nachweisLabel').innerHTML = `Nachweis ${b.sigma} ≤ ${b.grenz}`;
@@ -761,11 +771,9 @@
             }
             const grenz = grenzwert().wert;
 
-            // Moment so wählen, dass die Ausnutzung zwischen etwa 40 % und 160 % liegt (Nachweis mal erfüllt, mal nicht)
-            const W = getQuerschnittswerte().W;
-            const ratio = 0.4 + Math.random() * 1.2;
-            const M = Math.max(0.5, Math.round(ratio * grenz * W / 1000 * 2) / 2);
-            setMoment(M);
+            // Ausnutzung zwischen etwa 40 % und 160 % (Nachweis mal erfüllt, mal nicht), aber nicht knapp um 100 %,
+            // wo schon eine erlaubte Rundung das Ergebnis umdrehen könnte (uebungsmomentSpannung in statik-core.js)
+            setMoment(uebungsmomentSpannung(getQuerschnittswerte().W, grenz));
             const note = document.getElementById('importNote');
             note.classList.add('hidden');
             note.dataset.verworfen = '1';   // Übungsaufgabe ersetzt das übernommene Moment
@@ -773,6 +781,7 @@
             checkIds.forEach(id => { document.getElementById(id).value = ''; });
             fbIds.forEach(id => { document.getElementById(id).innerText = ''; });
             document.getElementById('checkResult5').classList.add('hidden');
+            document.getElementById('btnCheck5').disabled = false;
             document.getElementById('practiceForm5').classList.remove('hidden');
             setSolutionHidden(true);
             document.getElementById('taskText5').innerHTML = `<strong>Aufgabe:</strong> ${describeTask(currentResult)}. Berechne I, W und ${bz().sigma}${istEC() ? ', bestimme f<sub>d</sub>' : ''} und entscheide, ob der Nachweis ${bz().sigma} ≤ ${bz().grenz} erfüllt ist.`;
@@ -802,6 +811,7 @@
 
         document.getElementById('btnCheck5').addEventListener('click', () => {
             if (!currentResult || !solutionHidden) return;
+            document.getElementById('btnCheck5').disabled = true;   // bis zur nächsten Aufgabe gesperrt
             const r = currentResult;
             const numChecks = [
                 ['check_i', 'fb_i', r.I, 'I', 'cm⁴', 1],
@@ -844,10 +854,10 @@
             box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'bg-amber-50', 'text-amber-800');
             if (correctCount === gesamt) {
                 box.classList.add('bg-emerald-50', 'text-emerald-800');
-                box.innerText = `🎉 Alles richtig! (${gesamt}/${gesamt}) Rechenweg und Nachweis sind jetzt oben sichtbar.`;
+                box.innerText = `🎉 Alles richtig! (${gesamt}/${gesamt}) Rechenweg und Nachweis sind jetzt oben sichtbar. Weiter mit „Neue Aufgabe“.`;
             } else {
                 box.classList.add('bg-amber-50', 'text-amber-800');
-                box.innerText = `${correctCount}/${gesamt} richtig. Vergleiche deine ❌-Werte mit dem jetzt sichtbaren Rechenweg oben.`;
+                box.innerText = `${correctCount}/${gesamt} richtig. Vergleiche deine ❌-Werte mit dem jetzt sichtbaren Rechenweg oben. Weiter mit „Neue Aufgabe“.`;
             }
         });
 
