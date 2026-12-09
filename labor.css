@@ -2,7 +2,7 @@
    Gemeinsames Stylesheet für alle Module des Virtuellen Bautechnik-Labors.
    Ergänzt tailwind.min.css um die Bausteine, die in jedem Modul gleich
    aussehen sollen (Kopfzeile, Canvas, Beschriftungen, Umschalter).
-   Die Modulfarbe wird über <body data-modul="1..7"> gesetzt; dazu Präsentationsmodus
+   Die Modulfarbe wird über <body data-modul="1..8"> gesetzt; dazu Präsentationsmodus
    und Vollbild für Zeichenflächen (siehe Ende der Datei und labor.js) und passt zur
    jeweiligen Kachel im Hauptmenü.
    ========================================================================== */
@@ -70,6 +70,14 @@ body[data-modul="7"] { /* Rose – Durchlaufträger */
     --mod-600: #e11d48;
     --mod-700: #be123c;
     --mod-800: #9f1239;
+}
+body[data-modul="8"] { /* Fuchsia – Prüfungsaufgaben */
+    --mod-50: #fdf4ff;
+    --mod-100: #fae8ff;
+    --mod-500: #d946ef;
+    --mod-600: #c026d3;
+    --mod-700: #a21caf;
+    --mod-800: #86198f;
 }
 
 /* ---------- Kopfzeile: Zurück-Link und Modul-Badge ---------- */

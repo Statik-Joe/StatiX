@@ -2,7 +2,7 @@
 
 Virtuelles Bautechnik-Labor: interaktive Statik-Lernmodule für die FOS 12 (Hessen). Statische HTML-, CSS- und JavaScript-Dateien, laufen offline ohne Server. Überblick und Modulliste: `README.md`, geplante Erweiterungen: `ROADMAP.md`.
 
-Modulnummern ab Labor 3.0: 1 Kräfteaddition, 2 Hebelgesetz, 3 Lastannahme, 4 Schnittgrößen (Einfeldträger), 5 Diagramme zuordnen, 6 Spannungsnachweis, 7 Durchlaufträger. Die alten Dateinamen (z. B. `modul-3-statik-einfeldtraeger.html`) leiten nur noch auf die neuen Seiten weiter – nicht löschen und nicht für neue Arbeit verwenden.
+Modulnummern ab Labor 3.0: 1 Kräfteaddition, 2 Hebelgesetz, 3 Lastannahme, 4 Schnittgrößen (Einfeldträger), 5 Diagramme zuordnen, 6 Spannungsnachweis, 7 Durchlaufträger, 8 Prüfungsaufgaben (ab Labor 4.0). Die alten Dateinamen (z. B. `modul-3-statik-einfeldtraeger.html`) leiten nur noch auf die neuen Seiten weiter – nicht löschen und nicht für neue Arbeit verwenden.
 
 ## Zusammenarbeit
 

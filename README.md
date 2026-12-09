@@ -4,7 +4,7 @@ Interaktive Statik- und Mechanik-Lernmodule für die Fachoberschule (FOS 12, Hes
 
 ## Module
 
-- `index.html` – Startseite mit den sieben Lernmodulen
+- `index.html` – Startseite mit den acht Lernmodulen
 - `modul-1-kraefteaddition.html` – Kräfteaddition, Vektorzerlegung und schräge Last auf einer Fläche
 - `modul-2-hebelgesetz.html` – Hebelgesetz, Drehmomente und interaktive Wippe
 - `modul-3-lastannahme.html` – Lastannahme für Decken: Eigengewicht aus dem Schichtaufbau (bei Holzbalkendecken auch Dämmung oder Schüttung zwischen den Balken mit dem Gefachanteil (e − b) / e), Gründach und Dachgarten mit wassergesättigten Schichten nach FLL, Nutzlast und Trennwandzuschlag nach DIN EN 1991-1-1 mit NA, Umrechnung auf die Streckenlast eines Balkens bzw. 1-m-Deckenstreifens, Übergabe an Modul 4
@@ -12,6 +12,7 @@ Interaktive Statik- und Mechanik-Lernmodule für die Fachoberschule (FOS 12, Hes
 - `modul-5-diagramme-zuordnen.html` – Quiz zum Zuordnen von Systemen und Schnittgrößendiagrammen
 - `modul-6-spannungsnachweis.html` – Querschnittswerte und Biegespannungsnachweis, standardmäßig mit Bemessungswerten nach Eurocode (umschaltbar auf zulässige Spannungen)
 - `modul-7-durchlauftraeger.html` – Selbstlernmodul Durchlaufträger: Schritt-für-Schritt-Anleitung mit Grafiken (Vergleich mit Einfeldträgern, statische Unbestimmtheit, Lastaufteilung, Zugseite und Bewehrung, Idee der Dreimomentengleichung) und Beiwert-Tabelle, Übung mit Selbstkontrolle und Rechner für Zwei- und Dreifeldträger mit eigenen Stützweiten und Lasten
+- `modul-8-pruefungsaufgaben.html` – Prüfungsaufgaben: zufällige Aufgaben im Stil der Abschlussprüfung, komplett (Lastannahme einer Holzbalken- oder Stahlbetondecke, Bemessungswerte, wirksame Stützweite l_eff, Auflagerkräfte, Schnittgrößen, V- und M-Verlauf) oder nur einzelne Teile; Lösung und Lösungsweg je Teilaufgabe zum Aufdecken, Hinweise auf typische Fehler, Aufgabencode zum Wiederholen derselben Aufgabe (z. B. im Plenum, auch als Adresse `?code=…`)
 
 ## Unterricht
 
@@ -60,6 +61,7 @@ Die Tests prüfen den gemeinsamen Statik-Rechenkern gegen bekannte Tabellenwerte
    - `modul-5-diagramme-zuordnen.html`
    - `modul-6-spannungsnachweis.html`
    - `modul-7-durchlauftraeger.html`
+   - `modul-8-pruefungsaufgaben.html`
    - `tailwind.min.css`
    - `labor.css` und `labor.js`
    - `statik-core.js`
@@ -90,7 +92,7 @@ Schema: kleine Verbesserungen und Fehlerbehebungen erhöhen die Unterversion (1.
 ## Gemeinsame Bausteine
 
 - `labor.css` und `labor.js` – Modulfarben, Präsentationsmodus, Vollbild für Zeichnungen, mitwachsende Zeichenflächen, Touch-Bedienung, Zahlenformatierung, Protokoll-Export und lokales Speichern des Lernfortschritts
-- `statik-core.js` – gemeinsamer Rechenkern: Kräfteaddition für Modul 1, Hebelgesetz und Übungsaufgaben für Modul 2, Einfeldträger mit Feld- und Stützmomenten für Modul 4 und 5, Querschnittswerte, Biegespannung, Eurocode-Kennwerte (`WERKSTOFFE_EC`, `KMOD`, `bemessungsfestigkeit`), Nachweis mit gerundeten Werten und Übungsmomente (`spannungsnachweis`, `uebungsmomentSpannung`) für Modul 6, Durchlaufträger für Modul 7 (Durchlaufträger über die Dreimomentengleichung, Übungsaufgaben, Feldmoment bei V = 0 und Rechenweg mit Zahlen `rechenwegEinfeldtraeger` für Modul 4), Lastannahme für Modul 3 (Baustoff-, Nutzlast- und Trennwandtabellen, `berechneDeckenlast`) sowie getestete Validierungs-, Quiz- und Übergabehelfer
+- `statik-core.js` – gemeinsamer Rechenkern: Kräfteaddition für Modul 1, Hebelgesetz und Übungsaufgaben für Modul 2, Einfeldträger mit Feld- und Stützmomenten für Modul 4 und 5, Querschnittswerte, Biegespannung, Eurocode-Kennwerte (`WERKSTOFFE_EC`, `KMOD`, `bemessungsfestigkeit`), Nachweis mit gerundeten Werten und Übungsmomente (`spannungsnachweis`, `uebungsmomentSpannung`) für Modul 6, Durchlaufträger für Modul 7 (Durchlaufträger über die Dreimomentengleichung, Übungsaufgaben, Feldmoment bei V = 0 und Rechenweg mit Zahlen `rechenwegEinfeldtraeger` für Modul 4), Lastannahme für Modul 3 (Baustoff-, Nutzlast- und Trennwandtabellen, `berechneDeckenlast`), Prüfungsaufgaben für Modul 8 (Zufall aus einem Startwert, Aufgabencode mit Prüfzeichen, wirksame Stützweite `wirksameStuetzweite`, `erzeugePruefungsaufgabe`) sowie getestete Validierungs-, Quiz- und Übergabehelfer
 - `src/tailwind.css`, `tailwind.config.js`, `package.json` und `package-lock.json` – CSS-Build-Konfiguration für die Entwicklung
 - `version.js` – Versionsnummern und Aktualisierungsdatum aller Module und der Startseite
 - `tests/statik-core.test.js` – automatisierte Tests des Statik-Rechenkerns (einschließlich Biegelinie und Momentennullpunkten für die Grafiken in Modul 7)
@@ -108,7 +110,8 @@ Schema: kleine Verbesserungen und Fehlerbehebungen erhöhen die Unterversion (1.
 - Bemessungswerte nach Eurocode wie in der Abschlussprüfung: Modul 3 zeigt erst die charakteristischen Werte g_k und q_k, dann g_d = 1,35 · g_k, q_d = 1,5 · q_k und E_d = g_d + q_d
 - Modul 3 übergibt die Bemessungswerte g_d und q_d als Streckenlasten q₁ und q₂ an Modul 4 (`?g=…&q=…&L=…&gk=…&qk=…&bem=1`); Modul 4 kennzeichnet die Ergebnisse dann mit dem Index Ed (A_Ed,V, B_Ed,V, V_Ed, M_Ed). Modul 4 übergibt |M| an Modul 6 (`?M=…`, bei Bemessungswerten zusätzlich `&Ed=1`). Modul 6 rechnet standardmäßig mit Bemessungswerten nach Eurocode (σ_Ed = M_Ed / W ≤ f_d, f_m,d = k_mod · f_m,k / γ_M für Holz, f_y,d = f_y,k / γ_M0 für Stahl) und lässt sich auf zulässige Spannungen (altes Verfahren) umschalten; passt das übergebene Moment nicht zum Verfahren, erscheint ein Hinweis
 - Die Querkraft heißt in allen Modulen V (wie in der Abschlussprüfung)
+- Wirksame Stützweite in Modul 8: l_eff = l_n + t₁/2 + t₂/2 (die Auflagerkraft wirkt in der Mitte der Auflagertiefe t; nach DIN EN 1992-1-1, 5.3.2.2, gilt a = min(h/2; t/2), in den Aufgaben ist immer t ≤ h). Umschaltbar auf die vereinfachte Regel l_eff = 1,05 · l_n, die in manchen Musterlösungen steht
 - In Modul 2 werden Massen in kg eingegeben und die Gewichtskraft mit `F = m · g` berechnet
 - In Modul 6 werden Querschnittsmaße in cm, Querschnittswerte in cm³ und cm⁴ und Spannungen in N/mm² angegeben, wie in den Bautabellen
-- In jeder Übung mit Selbstkontrolle steht die Rundungstoleranz direkt über dem Prüfen-Knopf (Modul 1 und 2: 3 %, Modul 3, 4, 6 und 7: 2 %)
+- In jeder Übung mit Selbstkontrolle steht die Rundungstoleranz direkt über dem Prüfen-Knopf (Modul 1 und 2: 3 %, Modul 3, 4, 6, 7 und 8: 2 %)
 - Hinweistexte nutzen deutsche Anführungszeichen („…“) und den Halbgeviertstrich (–)

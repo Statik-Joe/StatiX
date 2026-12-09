@@ -37,6 +37,15 @@ const {
     bemessungsfestigkeit,
     momenteEinfeldtraeger,
     rechenwegEinfeldtraeger,
+    zufallsgenerator,
+    PRUEFUNG_TEILE,
+    PRUEFUNG_DECKEN,
+    PRUEFUNG_REGELN,
+    aufgabencode,
+    leseAufgabencode,
+    wirksameStuetzweite,
+    erzeugeDeckenaufgabe,
+    erzeugePruefungsaufgabe,
     winkelAusKomponenten
 } = require('../statik-core.js');
 
@@ -838,6 +847,92 @@ test('Wirkungswinkel von Hand: Hilfswinkel und Quadrant ergeben denselben Winkel
             const k = addiereKraefte(50, a1, 80, a2);
             const w = winkelAusKomponenten(k.frx, k.fry);
             if (w) assert.ok(winkelAbstand(w.phi, k.ang) < 1e-9, `α₁ = ${a1}°, α₂ = ${a2}°`);
+        }
+    }
+});
+
+// ================= Modul 8: Prüfungsaufgaben =================
+
+test('Zufallsgenerator mit Startwert: gleiche Folge bei gleichem Startwert, Werte zwischen 0 und 1', () => {
+    const a = zufallsgenerator(42), b = zufallsgenerator(42), c = zufallsgenerator(43);
+    const fa = Array.from({ length: 50 }, a), fb = Array.from({ length: 50 }, b), fc = Array.from({ length: 50 }, c);
+    assert.deepEqual(fa, fb);
+    assert.notDeepEqual(fa, fc);
+    assert.ok(fa.every(z => z >= 0 && z < 1));
+});
+
+test('Aufgabencode: alle Einstellungen und Startwerte kommen unverändert zurück, Tippfehler fallen auf', () => {
+    const rnd = zufallsgenerator(5);
+    for (const teil of PRUEFUNG_TEILE) for (const deckenart of PRUEFUNG_DECKEN) for (const regel of PRUEFUNG_REGELN) {
+        for (const seed of [0, 1, 931, 932066, Math.floor(rnd() * 932067)]) {
+            const code = aufgabencode({ teil, deckenart, regel, seed });
+            assert.match(code, /^[2-9A-HJ-NP-Z]{3}-[2-9A-HJ-NP-Z]{3}$/);
+            assert.deepEqual(leseAufgabencode(code), { teil, deckenart, regel, seed });
+            assert.deepEqual(leseAufgabencode(' ' + code.toLowerCase().replace('-', ' ') + ' '), { teil, deckenart, regel, seed });
+            // jedes einzelne Zeichen vertippt → ungültig
+            const roh = code.replace('-', '');
+            for (let i = 0; i < 6; i++) {
+                const falsch = roh.slice(0, i) + (roh[i] === 'Z' ? 'Y' : 'Z') + roh.slice(i + 1);
+                assert.equal(leseAufgabencode(falsch), null, `${code} → ${falsch}`);
+            }
+        }
+    }
+    assert.equal(leseAufgabencode(''), null);
+    assert.equal(leseAufgabencode('ABC-DE'), null);
+    assert.equal(leseAufgabencode('ABC-DE0'), null);
+});
+
+test('Wirksame Stützweite: l_eff = l_n + t₁/2 + t₂/2 bzw. 1,05 · l_n', () => {
+    nah(wirksameStuetzweite(4.2, 0.12, 0.12, 'auflager').leff, 4.32, 1e-12);
+    nah(wirksameStuetzweite(4.0, 0.175, 0.24, 'auflager').leff, 4.2075, 1e-12);
+    nah(wirksameStuetzweite(4.2, 0.12, 0.12, 'faktor').leff, 4.41, 1e-12);
+});
+
+test('Deckenaufgabe: Last wie im Rechenkern, Schichten im Gefach nicht dicker als der Balken', () => {
+    const rnd = zufallsgenerator(99);
+    for (let i = 0; i < 200; i++) {
+        const d = erzeugeDeckenaufgabe(rnd, i % 2 ? 'holz' : 'beton');
+        const holz = d.typ === 'holz';
+        assert.ok(d.last.gk > 0 && d.last.qk > 0);
+        nah(d.last.gdStrecke, 1.35 * d.last.gStrecke, 1e-9);
+        nah(d.last.qdStrecke, 1.5 * d.last.qStrecke, 1e-9);
+        nah(d.last.qk, d.nutzung.qk + d.trennwand.wert, 1e-12);
+        if (holz) {
+            d.schichten.filter(s => s.lage === 'zwischen').forEach(s => assert.ok(s.d <= d.balken.h - 2, `${s.name} ${s.d} cm`));
+            nah(d.last.gStrecke, d.last.gk * d.balken.e / 100, 1e-9);
+        } else {
+            assert.ok(d.breite >= 2.5 && d.breite <= 5);
+            nah(d.last.gStrecke, d.last.gk * d.breite, 1e-9);
+        }
+    }
+});
+
+test('Prüfungsaufgabe: gleicher Code → gleiche Aufgabe; komplette Aufgabe rechnet q · l / 2 und q · l² / 8', () => {
+    for (let seed = 0; seed < 300; seed++) {
+        const einst = { teil: PRUEFUNG_TEILE[seed % 6], deckenart: PRUEFUNG_DECKEN[seed % 3], regel: PRUEFUNG_REGELN[seed % 2], seed: seed * 3011 };
+        const a = erzeugePruefungsaufgabe(einst);
+        const b = erzeugePruefungsaufgabe(leseAufgabencode(a.code));
+        assert.equal(JSON.stringify(a.loesung), JSON.stringify(b.loesung));
+        Object.values(a.loesung).forEach(w => assert.ok(Number.isFinite(w)));
+        if (a.stuetzweite && a.regel === 'auflager') {
+            const h = a.decke ? (a.art === 'holz' ? a.decke.balken.h : a.decke.unterzug.h) : a.bauteil.h;
+            assert.ok(a.stuetzweite.t1 * 100 <= h && a.stuetzweite.t2 * 100 <= h, 'Auflagertiefe ≤ Bauteilhöhe');
+            nah(a.loesung.leff, a.stuetzweite.ln + a.stuetzweite.t1 / 2 + a.stuetzweite.t2 / 2, 1e-12);
+        }
+        if (a.stuetzweite && a.regel === 'faktor') nah(a.loesung.leff, 1.05 * a.stuetzweite.ln, 1e-12);
+        if (a.teil === 'komplett') {
+            const { Ed, leff } = a.loesung;
+            nah(Ed, a.loesung.gd + a.loesung.qd, 1e-12);
+            nah(a.loesung.A, Ed * leff / 2, 1e-9);
+            nah(a.loesung.B, Ed * leff / 2, 1e-9);
+            nah(a.loesung.V, Ed * leff / 2, 1e-9);
+            nah(a.loesung.x0, leff / 2, 1e-9);
+            nah(a.loesung.MF, Ed * leff * leff / 8, 1e-9);
+        }
+        if (['auflager', 'schnittgroessen', 'verlauf'].includes(a.teil)) {
+            assert.ok(a.loesung.A > 0 && a.loesung.B > 0 && a.loesung.MF > 0);
+            assert.equal(a.loesung.MA !== undefined, a.system.L_kl > 0);
+            assert.equal(a.loesung.MB !== undefined, a.system.L_kr > 0);
         }
     }
 });
