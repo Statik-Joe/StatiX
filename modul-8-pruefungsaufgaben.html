@@ -131,6 +131,11 @@
             <h2 id="titelAufgabe" class="font-extrabold text-slate-800 text-lg mb-3">2. Aufgabe</h2>
             <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
                 <div id="aufgabeText" class="text-sm text-slate-700 leading-relaxed"></div>
+                <figure id="detailFigur" class="pa-figur hidden">
+                    <p class="text-sm font-bold text-slate-700 mb-1">Detail: Deckenaufbau (Schnitt)</p>
+                    <canvas id="detail" width="900" height="240" data-responsive="1" role="img" aria-label="Detail des Deckenaufbaus im Schnitt: Schichten von oben nach unten mit Baustoff und Dicke"></canvas>
+                    <figcaption id="detailText" class="text-xs text-slate-500 mt-1"></figcaption>
+                </figure>
                 <div id="aufgabeDaten" class="overflow-x-auto"></div>
                 <figure id="skizzeFigur" class="pa-figur">
                     <canvas id="skizze" width="900" height="200" data-responsive="1" role="img" aria-label="Skizze zur Aufgabe"></canvas>
@@ -166,8 +171,8 @@
         </section>
     </div>
 
-    <script src="labor.js?v=aeeafdd49e"></script>
-    <script src="version.js?v=4.0"></script>
+    <script src="labor.js?v=bdef31ccdf"></script>
+    <script src="version.js?v=4.1"></script>
     <script src="statik-core.js?v=d664e024b4"></script>
     <script>
         // ================= Einstellungen und Zustand =================
@@ -536,6 +541,16 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 text += `<p>${systemText(a)} Die Lasten sind Bemessungswerte.</p>`;
             }
             document.getElementById('aufgabeText').innerHTML = kopf + text;
+            document.getElementById('detailFigur').classList.toggle('hidden', !istDecke(a));
+            if (istDecke(a)) {
+                const d = a.decke;
+                const lagen = { zwischen: ' (zwischen den Balken)', unten: ' (unter den Balken)', oben: '' };
+                document.getElementById('detail').setAttribute('aria-label', 'Detail des Deckenaufbaus im Schnitt, von oben nach unten: ' +
+                    d.schichten.map(s => `${s.name} ${zw(s.d, 2)} cm${a.art === 'holz' ? lagen[s.lage] : ''}`).join(', ') +
+                    (a.art === 'holz' ? `; Holzbalken b/h = ${zw(d.balken.b, 1)}/${zw(d.balken.h, 1)} cm im Achsabstand e = ${zw(d.balken.e, 1)} cm` : ''));
+                document.getElementById('detailText').textContent = 'Skizze nicht maßstäblich, dünne Schichten vergrößert dargestellt. Die Wichten γ stehen in der Tabelle.';
+                detail.setze((ctx, W, H) => zeichneDetail(ctx, W, H, a));
+            }
             document.getElementById('aufgabeDaten').innerHTML = istDecke(a) ? aufbauTabelle(a) : '';
             document.getElementById('tabellenHilfe').classList.toggle('hidden', !istDecke(a));
             document.getElementById('tabellenInhalt').innerHTML = tabellenHilfe();
@@ -816,6 +831,172 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             masslinie(ctx, pA, pB, yEff, 'l_{eff} = ?', '#a21caf');
         }
 
+        // ================= Detail: Deckenaufbau =================
+        // Schnitt durch die Decke wie die Detailzeichnung in der Prüfung: Schichten von oben nach unten mit Baustoff
+        // und Dicke, links und rechts Bruchlinien (Ausschnitt). Holzbalkendecke: zwei Balken mit dem Achsabstand e und
+        // die Schichten im Gefach zwischen den Balken; Balken und Achsabstand im selben Maßstab. Dünne Schichten werden
+        // auf eine Mindesthöhe vergrößert, damit man sie sieht – die Skizze ist deshalb nicht maßstäblich.
+        // Farben und Schraffuren wie in Modul 3 (schichtFlaeche aus labor.js). Die Flächenlasten stehen bewusst
+        // nicht in der Zeichnung: Sie sind Teil der Lösung.
+        const messCtx = document.createElement('canvas').getContext('2d');
+        // oben: Abstand der Oberkante; auf dem Handy mehr, weil dort oben rechts der Vollbild-Knopf liegt
+        const detailOben = W => (W < 600 ? 38 : 18), DETAIL_MINDEST = 9;
+
+        // Beschriftung aus Teilen [{ t, fett }]: Breite messen bzw. nebeneinander schreiben
+        function teileBreite(teile, groesse) {
+            return teile.reduce((summe, p) => {
+                messCtx.font = `${p.fett ? 'bold ' : ''}${groesse}px sans-serif`;
+                return summe + messCtx.measureText(p.t).width;
+            }, 0);
+        }
+        function teileSchreiben(ctx, teile, x, y, groesse) {
+            ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            teile.forEach(p => {
+                ctx.font = `${p.fett ? 'bold ' : ''}${groesse}px sans-serif`;
+                ctx.fillStyle = p.fett ? '#0f172a' : FARBE.text;
+                ctx.fillText(p.t, x, y);
+                x += ctx.measureText(p.t).width;
+            });
+            ctx.restore();
+        }
+
+        // Lage aller Flächen, Balken und Beschriftungen für die Breite W; liefert auch die Höhe H der Zeichnung
+        function detailPlan(W, a) {
+            const d = a.decke, holz = a.art === 'holz', schmal = W < 600;
+            const legende = holz && schmal;   // Handy, Holzbalkendecke: Schnitt über die ganze Breite, Beschriftung darunter
+            const x0 = schmal ? 12 : 20;
+            const swMax = legende ? W - 2 * x0 : Math.round(W * (schmal ? 0.4 : 0.42));
+            let proCm, rand = 0;   // Pixel je cm; rand: Abstand vom Ausschnittrand bis zur Balkenmitte in cm
+            if (holz) {
+                rand = 0.3 * d.balken.e;
+                proCm = Math.min(6, swMax / (2 * rand + d.balken.e));
+            } else {
+                proCm = Math.min(7, 170 / d.schichten.reduce((summe, s) => summe + s.d, 0));
+            }
+            const sw = holz ? (2 * rand + d.balken.e) * proCm : swMax;
+            const hoehe = dicke => Math.max(dicke * proCm, DETAIL_MINDEST);
+            const flaechen = [], marken = [];
+            const oben = detailOben(W);
+            let y = oben, mitten = null;
+            const schicht = s => {
+                const h = hoehe(s.d);
+                flaechen.push({ id: s.id, x: x0, y, w: sw, h });
+                marken.push({ y: y + h / 2, id: s.id, name: s.name, wert: `${zw(s.d, 2)} cm` });
+                y += h;
+            };
+            d.schichten.filter(s => !holz || s.lage === 'oben').forEach(schicht);
+            if (holz) {
+                const b = d.balken, hb = b.h * proCm, bw = b.b * proCm;
+                mitten = [x0 + rand * proCm, x0 + (rand + b.e) * proCm];
+                // Schichten im Gefach liegen unten auf der Deckenbekleidung; die Balken unterbrechen sie
+                const gefach = d.schichten.filter(s => s.lage === 'zwischen');
+                const hz = gefach.map(s => Math.min(hoehe(s.d), hb));
+                let yz = y + hb - Math.min(hb, hz.reduce((summe, h) => summe + h, 0));
+                gefach.forEach((s, k) => {
+                    flaechen.push({ id: s.id, x: x0, y: yz, w: sw, h: hz[k] });
+                    marken.push({ y: yz + hz[k] / 2, id: s.id, name: s.name, wert: `${zw(s.d, 2)} cm`, zusatz: 'zwischen den Balken' });
+                    yz += hz[k];
+                });
+                mitten.forEach(m => flaechen.push({ id: 'nadelholz', x: m - bw / 2, y, w: bw, h: hb }));
+                // Hinweislinie im oberen Teil des rechten Balkens (dort liegt keine Gefachschicht)
+                marken.push({ y: y + hb * 0.2, x: mitten[1], id: 'nadelholz', name: 'Holzbalken C24', wert: `b/h = ${zw(b.b, 1)}/${zw(b.h, 1)} cm` });
+                y += hb;
+            }
+            d.schichten.filter(s => holz && s.lage === 'unten').forEach(schicht);
+            const unterkante = y;
+            if (holz) y += 34;   // Maßlinie für den Achsabstand e
+            marken.sort((p, q) => p.y - q.y);
+
+            // Beschriftung: einzeilig mit vollem Namen, sonst ohne Zusatz in Klammern, sonst zweizeilig
+            const groesse = schmal ? 11 : 12;
+            const lx = legende ? x0 + 22 : x0 + sw + (schmal ? 22 : 30);
+            const platz = W - lx - 4;
+            const kurz = name => name.split(' (')[0];
+            const zeilen = (m, k) => {
+                const name = k ? kurz(m.name) : m.name;
+                const rest = m.zusatz ? [{ t: ', ' + m.zusatz }] : [];
+                return [[{ t: name + ', ' }, { t: m.wert, fett: true }].concat(rest)];
+            };
+            let modus = 'voll';
+            if (marken.some(m => teileBreite(zeilen(m, false)[0], groesse) > platz)) modus = 'kurz';
+            if (modus === 'kurz' && marken.some(m => teileBreite(zeilen(m, true)[0], groesse) > platz)) modus = 'zweizeilig';
+            marken.forEach(m => {
+                m.zeilen = modus === 'zweizeilig'
+                    ? [[{ t: kurz(m.name) }], [{ t: m.wert, fett: true }].concat(m.zusatz ? [{ t: ', ' + m.zusatz }] : [])]
+                    : zeilen(m, modus === 'kurz');
+            });
+            const abstand = modus === 'zweizeilig' ? 30 : (schmal ? 16 : 18);
+            const pos = marken.map(m => m.y);
+            let H;
+            if (legende) {
+                pos.forEach((p, i) => { pos[i] = y + 18 + i * abstand; });
+                H = Math.round(y + 18 + marken.length * abstand);
+            } else {
+                // möglichst auf Höhe der Schicht, aber ohne Überlappung (wie in Modul 3)
+                const lMin = oben + 4, n = pos.length;
+                const lMax = Math.max(lMin + abstand * (n - 1), unterkante - 2);
+                for (let i = 1; i < n; i++) pos[i] = Math.max(pos[i], pos[i - 1] + abstand);
+                for (let i = n - 1; i >= 0; i--) {
+                    pos[i] = Math.min(pos[i], lMax - (n - 1 - i) * abstand);
+                    if (i < n - 1) pos[i] = Math.min(pos[i], pos[i + 1] - abstand);
+                }
+                for (let i = 0; i < n; i++) pos[i] = Math.max(pos[i], lMin + i * abstand);
+                H = Math.round(Math.max(y, pos[n - 1] + (modus === 'zweizeilig' ? 14 : 6)) + 10);
+            }
+            return { holz, legende, oben, x0, sw, unterkante, flaechen, marken, pos, lx, groesse, modus, mitten, H, balken: d.balken };
+        }
+
+        // Bruchlinie (Ausschnittrand) senkrecht bei x mit Knick in der Mitte
+        function bruchlinie(ctx, x, y1, y2) {
+            const m = (y1 + y2) / 2;
+            ctx.save();
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x, y1 - 7); ctx.lineTo(x, m - 7); ctx.lineTo(x + 5, m - 2); ctx.lineTo(x - 5, m + 2); ctx.lineTo(x, m + 7); ctx.lineTo(x, y2 + 7);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function zeichneDetail(ctx, W, H, a) {
+            const p = detailPlan(W, a);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(p.x0, p.oben, p.sw, p.unterkante - p.oben);
+            p.flaechen.forEach(f => schichtFlaeche(ctx, f.id, f.x, f.y, f.w, f.h));
+            bruchlinie(ctx, p.x0, p.oben, p.unterkante);
+            bruchlinie(ctx, p.x0 + p.sw, p.oben, p.unterkante);
+            if (p.holz) {
+                // Balkenachsen (strichpunktiert) und Achsabstand e
+                const yE = p.unterkante + 24;
+                ctx.save();
+                ctx.strokeStyle = FARBE.mass; ctx.lineWidth = 1; ctx.setLineDash([10, 3, 2, 3]);
+                p.mitten.forEach(m => { ctx.beginPath(); ctx.moveTo(m, p.oben - 10); ctx.lineTo(m, yE + 6); ctx.stroke(); });
+                ctx.restore();
+                masslinie(ctx, p.mitten[0], p.mitten[1], yE, `e = ${zw(p.balken.e, 1)} cm`);
+            }
+            p.marken.forEach((m, i) => {
+                const zeilen = m.zeilen, y = p.pos[i];
+                if (p.legende) {
+                    // Farbfeld statt Hinweislinie
+                    schichtFlaeche(ctx, m.id, p.x0, y - 11, 14, 14);
+                } else {
+                    const xs = m.x !== undefined ? m.x : p.x0 + p.sw - 6;
+                    ctx.save();
+                    ctx.strokeStyle = '#64748b'; ctx.fillStyle = '#334155'; ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.arc(xs, m.y, 2, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(xs, m.y); ctx.lineTo(p.x0 + p.sw + 8, m.y); ctx.lineTo(p.lx - 4, y - 4); ctx.stroke();
+                    ctx.restore();
+                }
+                if (zeilen.length === 2 && !p.legende) {
+                    teileSchreiben(ctx, zeilen[0], p.lx, y - 6, p.groesse);
+                    teileSchreiben(ctx, zeilen[1], p.lx, y + 8, p.groesse);
+                } else if (zeilen.length === 2) {
+                    teileSchreiben(ctx, zeilen[0], p.lx, y, p.groesse);
+                    teileSchreiben(ctx, zeilen[1], p.lx, y + 14, p.groesse);
+                } else {
+                    teileSchreiben(ctx, zeilen[0], p.lx, y, p.groesse);
+                }
+            });
+        }
+
         // Träger mit Auflagern, Lasten und Maßkette. y = Trägerachse.
         // mitWerten: Auflagerkräfte unter den Auflagern (Lösung), die Maßkette rückt dafür nach unten.
         function zeichneSystem(ctx, W, a, opt) {
@@ -989,6 +1170,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
 
         // ================= Aufgabe erzeugen und laden =================
         const skizze = responsiveCanvas(document.getElementById('skizze'), () => skizzenHoehe(aufgabe), null);
+        const detail = responsiveCanvas(document.getElementById('detail'), W => (aufgabe && istDecke(aufgabe) ? detailPlan(W, aufgabe).H : 240), null);
 
         function neueAufgabe(seed) {
             const s = seed === undefined ? Math.floor(Math.random() * 932067) : seed;
