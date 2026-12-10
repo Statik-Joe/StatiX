@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modul 8: Prüfungsaufgaben | Bautechnik-Labor</title>
+    <script>
+        // Ladefehler sichtbar machen: Fehlt ein Skript oder bricht es ab (z. B. weil der Browser eine alte Datei aus
+        // dem Cache nimmt), bleiben sonst Zeichnungen und Ergebnisse kommentarlos leer („Script error“ am Handy).
+        // Bewusst einfache Schreibweise und eigene Stile, damit es auch ohne labor.js/labor.css und in alten Browsern läuft.
+        (function () {
+            var gezeigt = false;
+            function zeige() {
+                if (gezeigt) return;
+                gezeigt = true;
+                function einfuegen() {
+                    var box = document.createElement('div');
+                    box.className = 'lab-ladefehler';
+                    box.setAttribute('role', 'alert');
+                    box.style.cssText = 'margin:8px;padding:10px 14px;border:2px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#78350f;font:15px/1.4 sans-serif;';
+                    box.textContent = '⚠️ Auf dieser Seite ist ein Fehler aufgetreten – Zeichnungen oder Ergebnisse können fehlen. Bitte die Seite neu laden. Hilft das nicht, die Browserdaten (Cache) für diese Seite löschen oder einen anderen Browser verwenden.';
+                    document.body.insertBefore(box, document.body.firstChild);
+                }
+                if (document.body) einfuegen(); else document.addEventListener('DOMContentLoaded', einfuegen);
+            }
+            window.addEventListener('error', function (e) {
+                if (e && e.message && /ResizeObserver/.test(e.message)) return;   // harmlose Meldung des Browsers
+                zeige();
+            }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
+        })();
+    </script>
+    <link rel="stylesheet" href="tailwind.min.css?v=e86113cc81">
+    <link rel="stylesheet" href="labor.css?v=b6cfdd7f29">
+    <style>
+        .pa-table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+        .pa-table th, .pa-table td { border: 1px solid #e2e8f0; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
+        .pa-table th { background: #f8fafc; color: #334155; font-weight: 700; }
+        .pa-table td.zahl, .pa-table th.zahl { text-align: right; white-space: nowrap; }
+        @media (max-width: 480px) { .pa-table th, .pa-table td { padding: 0.3rem 0.35rem; } }
+        .pa-table tr.summe td { font-weight: 700; background: #fdf4ff; }
+        .pa-teil[aria-pressed="true"] { border-color: var(--mod-600); background: var(--mod-50); box-shadow: 0 0 0 1px var(--mod-600) inset; }
+        .pa-teil[aria-pressed="true"] .pa-teil-titel { color: var(--mod-800); }
+        .pa-loesung { border-left: 4px solid var(--mod-500); }
+        .pa-figur canvas { background: #ffffff; }
+    </style>
+</head>
+<body data-modul="8" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
+    <div class="max-w-7xl mx-auto bg-white p-6 rounded-2xl shadow-xl border border-slate-100">
+
+        <!-- Header inkl. Navigation -->
+        <header class="mb-6 border-b pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
+                    <a href="index.html" class="lab-back">
+                        <span>&larr;</span> Zurück zum Menü
+                    </a>
+                    <span class="lab-badge">Modul 8</span>
+                </div>
+                <h1 class="text-3xl font-extrabold text-slate-800">Prüfungsaufgaben</h1>
+                <p class="text-sm text-slate-500 mt-1">Zufällige Aufgaben im Stil der Abschlussprüfung – komplett oder in Teilen üben, Lösung und Lösungsweg Schritt für Schritt aufdecken.</p>
+            </div>
+            <div class="bg-fuchsia-50 px-4 py-2.5 rounded-lg border border-fuchsia-100 text-fuchsia-800 text-sm font-semibold shadow-sm">
+                📝 Prüfungstraining
+            </div>
+        </header>
+
+        <!-- ================= AUFGABE ZUSAMMENSTELLEN ================= -->
+        <section class="bg-fuchsia-50/40 border border-fuchsia-100 rounded-2xl p-4 sm:p-5 mb-6" aria-labelledby="titelAuswahl">
+            <h2 id="titelAuswahl" class="font-extrabold text-fuchsia-900 text-lg mb-3">1. Was möchtest du üben?</h2>
+            <div id="teilAuswahl" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" role="group" aria-label="Teil der Prüfungsaufgabe">
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="komplett" aria-pressed="true">
+                    <span class="pa-teil-titel block font-bold text-slate-800">📋 Komplette Aufgabe</span>
+                    <span class="block text-xs text-slate-500">Lastannahme → Bemessungswerte → l<sub>eff</sub> → Auflagerkräfte → Schnittgrößen → Verläufe</span>
+                </button>
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="lastannahme" aria-pressed="false">
+                    <span class="pa-teil-titel block font-bold text-slate-800">🧱 Nur Lastannahme</span>
+                    <span class="block text-xs text-slate-500">g<sub>k</sub>, q<sub>k</sub> aus dem Deckenaufbau, daraus g<sub>d</sub>, q<sub>d</sub> und E<sub>d</sub></span>
+                </button>
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="leff" aria-pressed="false">
+                    <span class="pa-teil-titel block font-bold text-slate-800">📏 Nur wirksame Stützweite</span>
+                    <span class="block text-xs text-slate-500">l<sub>eff</sub> aus lichter Weite und Auflagertiefe</span>
+                </button>
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="auflager" aria-pressed="false">
+                    <span class="pa-teil-titel block font-bold text-slate-800">⚖️ Nur Auflagerkräfte</span>
+                    <span class="block text-xs text-slate-500">A<sub>Ed,V</sub> und B<sub>Ed,V</sub> aus ΣM = 0, Kontrolle mit ΣF<sub>z</sub> = 0</span>
+                </button>
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="schnittgroessen" aria-pressed="false">
+                    <span class="pa-teil-titel block font-bold text-slate-800">✂️ Nur Schnittgrößen</span>
+                    <span class="block text-xs text-slate-500">Auflagerkräfte, V<sub>Ed</sub>, x₀ und M<sub>Ed</sub> (auch mit Kragarm und Einzellasten)</span>
+                </button>
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="verlauf" aria-pressed="false">
+                    <span class="pa-teil-titel block font-bold text-slate-800">📈 V- und M-Verlauf skizzieren</span>
+                    <span class="block text-xs text-slate-500">Auf Papier skizzieren, dann mit der Lösung vergleichen</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                <div id="wahlDecke">
+                    <label for="deckenart" class="block text-xs font-bold text-slate-500 mb-1">Decke</label>
+                    <select id="deckenart" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                        <option value="zufall">zufällig</option>
+                        <option value="holz">Holzbalkendecke</option>
+                        <option value="beton">Stahlbetondecke auf Unterzug</option>
+                    </select>
+                </div>
+                <div id="wahlRegel">
+                    <label for="regel" class="block text-xs font-bold text-slate-500 mb-1">Wirksame Stützweite</label>
+                    <select id="regel" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                        <option value="auflager">l_eff = l_n + t₁/2 + t₂/2 (Auflagertiefe halbiert)</option>
+                        <option value="faktor">l_eff = 1,05 · l_n (vereinfacht)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-col lg:flex-row lg:items-end gap-3 mt-4">
+                <button id="btnNeu" type="button" class="bg-fuchsia-700 hover:bg-fuchsia-600 text-white font-bold px-5 py-2.5 rounded-lg shadow-md transition-colors">🎲 Neue Aufgabe</button>
+                <div class="flex-1 flex flex-col sm:flex-row sm:items-end gap-2 lg:justify-end">
+                    <div class="text-sm text-slate-600">Aufgabencode: <strong id="codeAnzeige" class="font-mono text-lg text-fuchsia-800 tracking-wider">–</strong></div>
+                    <div class="flex gap-2">
+                        <label for="codeEingabe" class="sr-only">Aufgabencode eingeben</label>
+                        <input id="codeEingabe" type="text" maxlength="9" placeholder="Code eingeben, z. B. 3WW-U6V" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-48 border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-mono uppercase">
+                        <button id="btnCode" type="button" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors">Laden</button>
+                    </div>
+                </div>
+            </div>
+            <p id="codeHinweis" class="text-xs text-slate-500 mt-2" role="status" aria-live="polite">Mit demselben Code rechnen alle dieselbe Aufgabe – zum Beispiel im Plenum.</p>
+        </section>
+
+        <!-- ================= AUFGABE ================= -->
+        <section class="mb-6" aria-labelledby="titelAufgabe">
+            <h2 id="titelAufgabe" class="font-extrabold text-slate-800 text-lg mb-3">2. Aufgabe</h2>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+                <div id="aufgabeText" class="text-sm text-slate-700 leading-relaxed"></div>
+                <div id="aufgabeDaten" class="overflow-x-auto"></div>
+                <figure id="skizzeFigur" class="pa-figur">
+                    <canvas id="skizze" width="900" height="200" data-responsive="1" role="img" aria-label="Skizze zur Aufgabe"></canvas>
+                    <figcaption id="skizzeText" class="text-xs text-slate-500 mt-1"></figcaption>
+                </figure>
+                <details id="tabellenHilfe" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                    <summary class="cursor-pointer font-bold text-slate-600">📖 Tabellen: Nutzlasten und Trennwandzuschlag (DIN EN 1991-1-1/NA)</summary>
+                    <div id="tabellenInhalt" class="overflow-x-auto mt-2"></div>
+                </details>
+            </div>
+        </section>
+
+        <!-- ================= TEILAUFGABEN ================= -->
+        <section aria-labelledby="titelTeile">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <h2 id="titelTeile" class="font-extrabold text-slate-800 text-lg">3. Teilaufgaben</h2>
+                <button id="btnAlleLoesungen" type="button" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition-colors">💡 Alle Lösungen zeigen</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Die Aufgaben sind wie in der Abschlussprüfung mit Operatoren formuliert; unter jeder Aufgabe steht, was der Operator verlangt (Operatorenliste des Hessischen Kultusministeriums für Bautechnik, Stand August 2026). Ergebnisse auf 2 Nachkommastellen runden; Rundungstoleranz 2 %, mindestens 0,05. Die Lösung jeder Teilaufgabe lässt sich einzeln aufdecken – praktisch fürs Besprechen im Plenum.</p>
+            <div id="teilaufgaben" class="space-y-4"></div>
+
+            <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                <button id="btnPruefen" type="button" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Prüfen</button>
+            </div>
+            <div id="ergebnis" class="hidden mt-4 text-sm p-3 rounded-lg" role="status" aria-live="polite"></div>
+
+            <div class="border-t border-slate-200 mt-6 pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input type="text" id="studentName8" placeholder="Name (optional)" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <button id="btnExportLog8" type="button" class="text-sm font-bold bg-slate-700 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                    📄 Protokoll exportieren (<span id="logCount8">0</span>)
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <script src="labor.js?v=aeeafdd49e"></script>
+    <script src="version.js?v=4.0"></script>
+    <script src="statik-core.js?v=d664e024b4"></script>
+    <script>
+        // ================= Einstellungen und Zustand =================
+        const TEIL_NAMEN = {
+            komplett: 'Komplette Aufgabe', lastannahme: 'Lastannahme', leff: 'Wirksame Stützweite',
+            auflager: 'Auflagerkräfte', schnittgroessen: 'Schnittgrößen', verlauf: 'V- und M-Verlauf skizzieren'
+        };
+        let einstellungen = { teil: 'komplett', deckenart: 'zufall', regel: 'auflager' };
+        let aufgabe = null;          // aus erzeugePruefungsaufgabe (statik-core.js)
+        let teile = [];              // Teilaufgaben der aktuellen Aufgabe
+        let geprueft = false;        // gleiche Aufgabe nur einmal werten
+        let vorherGezeigt = {};      // Teilaufgaben, deren Lösung vor dem Prüfen aufgedeckt wurde
+        let sessionLog8 = [];
+
+        // ================= Zahlen =================
+        const f2 = x => fmt(x, 2);
+        // Zwischenwerte mit bis zu n Nachkommastellen ohne Nullen am Ende (0,625 statt 0,63; 4,2 statt 4,20)
+        const zw = (x, n) => { const t = fmt(x, n === undefined ? 3 : n); return t.indexOf(',') >= 0 ? t.replace(/0+$/, '').replace(/,$/, '') : t; };
+        const z = x => (x < 0 ? `(${zw(x)})` : zw(x));
+        const cm = m => zw(m * 100, 2);   // m → cm für die Anzeige
+        const sub = (a, b) => `${a}<sub>${b}</sub>`;
+        const N = {
+            gk: sub('g', 'k'), qk: sub('q', 'k'), gd: sub('g', 'd'), qd: sub('q', 'd'), Ed: sub('E', 'd'),
+            leff: sub('l', 'eff'), ln: sub('l', 'n'), A: sub('A', 'Ed,V'), B: sub('B', 'Ed,V'), V: sub('V', 'Ed'),
+            M: sub('M', 'Ed'), MF: sub('M', 'Ed,F'), MA: sub('M', 'Ed,A'), MB: sub('M', 'Ed,B')
+        };
+
+        // ================= Aufgabe beschreiben =================
+        const istDecke = a => !!a.decke;
+        const deckenName = a => (a.art === 'holz' ? 'Holzbalkendecke' : 'Stahlbetondecke');
+
+        function lastName(a, index) {
+            return a.system.pointLoads.length > 1 ? sub('F', 'd,' + (index + 1)) : sub('F', 'd');
+        }
+
+        function systemText(a) {
+            const s = a.system;
+            const teileText = [];
+            if (s.L_kl > 0) teileText.push(`Einfeldträger mit Kragarm links (Länge ${f2(s.L_kl)} m), Stützweite L = ${f2(s.L)} m zwischen den Auflagern A und B`);
+            else if (s.L_kr > 0) teileText.push(`Einfeldträger mit Kragarm rechts (Länge ${f2(s.L_kr)} m), Stützweite L = ${f2(s.L)} m zwischen den Auflagern A und B`);
+            else teileText.push(`Einfeldträger (A Festlager, B Loslager) mit der Stützweite L = ${f2(s.L)} m`);
+            s.udls.forEach(u => teileText.push(`Gleichlast ${N.Ed} = ${f2(u.q)} kN/m über die ganze Trägerlänge`));
+            s.pointLoads.forEach((p, i) => teileText.push(`Einzellast ${lastName(a, i)} = ${zw(p.F, 2)} kN bei x = ${f2(p.x)} m (von A aus)`));
+            return teileText.join(', ') + '.';
+        }
+
+        function auflagerText(a) {
+            const sw = a.stuetzweite;
+            const tiefe = Math.abs(sw.t1 - sw.t2) < 1e-9
+                ? `Auflagertiefe an beiden Enden t = ${cm(sw.t1)} cm`
+                : `Auflagertiefe links t₁ = ${cm(sw.t1)} cm, rechts t₂ = ${cm(sw.t2)} cm`;
+            return `lichte Weite ${N.ln} = ${f2(sw.ln)} m, ${tiefe}`;
+        }
+
+        function bauteilText(a) {
+            if (a.art === 'holz') {
+                const b = a.decke ? a.decke.balken : a.bauteil;
+                return `Holzbalken b/h = ${zw(b.b, 1)}/${zw(b.h, 1)} cm`;
+            }
+            const u = a.decke ? a.decke.unterzug : a.bauteil;
+            return `Stahlbeton-Unterzug b/h = ${u.b}/${u.h} cm`;
+        }
+
+        function deckenBeschreibung(a) {
+            const d = a.decke;
+            const nutzung = `Nutzung: Kategorie ${d.nutzung.kat} – ${d.nutzung.name}. Trennwände: ${d.trennwand.name}.`;
+            if (a.art === 'holz') {
+                return `Eine Holzbalkendecke hat den unten angegebenen Aufbau. Die Balken (Nadelholz C24, b/h = ${zw(d.balken.b, 1)}/${zw(d.balken.h, 1)} cm, ` +
+                    `γ = ${zw(d.balken.gamma, 1)} kN/m³) liegen im Abstand e = ${zw(d.balken.e, 1)} cm. ${nutzung}`;
+            }
+            return `Eine Stahlbetondecke mit dem unten angegebenen Aufbau liegt auf einem Stahlbeton-Unterzug b/h = ${d.unterzug.b}/${d.unterzug.h} cm. ` +
+                `Einzugsbreite des Unterzugs: ${f2(d.breite)} m (Eigengewicht des Unterzugs nicht berücksichtigen). ${nutzung}`;
+        }
+
+        function aufbauTabelle(a) {
+            const d = a.decke, holz = a.art === 'holz';
+            const lagen = { oben: 'über', zwischen: 'zwischen', unten: 'unter' };
+            return `<table class="pa-table"><thead><tr><th>Schicht (von oben nach unten)</th>${holz ? '<th>Lage zu den Balken</th>' : ''}<th class="zahl">Dicke</th><th class="zahl">Wichte γ</th></tr></thead><tbody>` +
+                d.schichten.map(s => `<tr><td>${s.name}</td>${holz ? `<td>${lagen[s.lage]}</td>` : ''}<td class="zahl">${zw(s.d, 2)} cm</td><td class="zahl">${zw(s.gamma, 1)} kN/m³</td></tr>`).join('') +
+                '</tbody></table>';
+        }
+
+        function tabellenHilfe() {
+            const zeilen = NUTZLASTEN.filter(n => !n.dach).map(n => `<tr><td>${n.kat}</td><td>${n.name}</td><td class="zahl">${zw(n.qk, 1)} kN/m²</td></tr>`).join('');
+            const wand = TRENNWANDZUSCHLAEGE.filter(t => t.wert > 0).map(t => `<tr><td colspan="2">${t.name}</td><td class="zahl">${zw(t.wert, 1)} kN/m²</td></tr>`).join('');
+            return `<table class="pa-table"><thead><tr><th>Kat.</th><th>Nutzung</th><th class="zahl">q<sub>k</sub></th></tr></thead><tbody>${zeilen}` +
+                `<tr><th colspan="3">Zuschlag für leichte Trennwände (zählt zur Nutzlast)</th></tr>${wand}</tbody></table>` +
+                '<p class="text-xs text-slate-500 mt-1">Auszug aus DIN EN 1991-1-1/NA, Tabelle 6.1DE und 6.3.1.2(8) – bitte mit dem Tabellenbuch aus dem Unterricht vergleichen.</p>';
+        }
+
+        // ================= Operatoren =================
+        // Wortlaut (Definition, Anforderungsbereich) aus: Hessisches Ministerium für Kultus, Bildung und Chancen,
+        // „Operatoren in den Fächern Bautechnik, Elektrotechnik, Informationstechnik, Maschinenbautechnik,
+        // Medienproduktionstechnik“, Abschlussprüfung Fachoberschule (ZAP 2027), Stand August 2026.
+        // Die hier verwendeten fünf Operatoren sind gegenüber der Fassung von August 2024 unverändert;
+        // neu in der Liste ist nur „erstellen“ (I–II).
+        const OPERATOREN = {
+            ermitteln: { name: 'ermitteln', afb: 'II', def: 'einen Zusammenhang oder eine Lösung finden und das Ergebnis formulieren' },
+            berechnen: { name: 'berechnen/bestimmen', afb: 'i. d. R. I–II', def: 'Ergebnisse von einem Ansatz ausgehend durch Rechenoperationen oder grafische Lösungsmethoden gewinnen' },
+            freimachen: { name: 'freimachen/freischneiden', afb: 'II–III', def: 'schematisiertes Darstellen eines Körpers/geschnittenen Körpers mit den angreifenden/auftretenden Kräften und Momenten' },
+            zeichnen: { name: 'zeichnen/zeichnerisch darstellen', afb: 'I–II', def: 'einen technischen oder gestalterischen Sachverhalt mit fachüblichen Mitteln unter Einhaltung der genormten Symbole darstellen' },
+            skizzieren: { name: 'skizzieren', afb: 'II', def: 'Sachverhalte, Strukturen oder Ergebnisse auf das Wesentliche reduzieren und diese grafisch oder als Text übersichtlich darstellen' }
+        };
+        function operatorText(schluessel) {
+            return schluessel.map(k => {
+                const o = OPERATOREN[k];
+                return `<p class="text-xs text-slate-500 mt-1"><span class="font-bold text-fuchsia-800">${o.name}</span> (AFB ${o.afb}): ${o.def}</p>`;
+            }).join('');
+        }
+
+        // ================= Teilaufgaben =================
+        // Jede Teilaufgabe: Frage (mit Operatoren wie in der Abschlussprüfung), Eingabefelder (mit richtigem Wert),
+        // Lösungsweg (HTML) und optional eine Zeichnung zur Lösung ('frei' = Freikörperbild, 'verlauf' = V und M)
+        function feld(id, name, einheit, soll) { return { id, name, einheit, soll }; }
+
+        function erstelleTeile(a) {
+            const L = a.loesung;
+            const liste = [];
+            const decke = istDecke(a);
+            const traegerName = a.art === 'holz' ? 'einen Balken' : 'den Unterzug';
+            const traegerGenitiv = a.art === 'holz' ? 'des Balkens' : 'des Unterzugs';
+            if (decke) {
+                liste.push({
+                    titel: 'Lastannahme',
+                    frage: `Ermitteln Sie die charakteristischen Flächenlasten ${N.gk} (Eigengewicht${a.art === 'holz' ? ' einschließlich der Balken' : ''}) und ${N.qk} (Nutzlast einschließlich Trennwandzuschlag).`,
+                    operatoren: ['ermitteln'],
+                    felder: [feld('gk', N.gk, 'kN/m²', L.gk), feld('qk', N.qk, 'kN/m²', L.qk)],
+                    loesung: () => loesungLastannahme(a)
+                });
+                liste.push({
+                    titel: 'Bemessungswerte',
+                    frage: `Berechnen Sie die Bemessungswerte ${N.gd} und ${N.qd} als Streckenlast auf ${traegerName} sowie die Bemessungslast ${N.Ed} = ${N.gd} + ${N.qd} (γ<sub>G</sub> = 1,35; γ<sub>Q</sub> = 1,5).`,
+                    operatoren: ['berechnen'],
+                    felder: [feld('gd', N.gd, 'kN/m', L.gd), feld('qd', N.qd, 'kN/m', L.qd), feld('Ed', N.Ed, 'kN/m', L.gd + L.qd)],
+                    loesung: () => loesungBemessung(a)
+                });
+            }
+            if (a.stuetzweite) {
+                liste.push({
+                    titel: 'Wirksame Stützweite',
+                    frage: `Bestimmen Sie die wirksame Stützweite ${N.leff}${a.teil === 'komplett' ? ` ${traegerGenitiv}` : ''}.`,
+                    operatoren: ['berechnen'],
+                    felder: [feld('leff', N.leff, 'm', L.leff)],
+                    loesung: () => loesungStuetzweite(a)
+                });
+            }
+            if (a.teil === 'komplett') {
+                liste.push({
+                    titel: 'Auflagerkräfte',
+                    frage: `Machen Sie ${a.art === 'holz' ? 'den Balken' : 'den Unterzug'} frei und berechnen Sie die Auflagerkräfte ${N.A} und ${N.B}.`,
+                    operatoren: ['freimachen', 'berechnen'],
+                    felder: [feld('A', N.A, 'kN', L.A), feld('B', N.B, 'kN', L.B)],
+                    loesung: () => loesungAuflagerSymmetrisch(a),
+                    zeichnung: 'frei'
+                });
+                liste.push({
+                    titel: 'Schnittgrößen',
+                    frage: `Ermitteln Sie die maximale Querkraft ${N.V} und das maximale Biegemoment ${N.M}.`,
+                    operatoren: ['ermitteln'],
+                    felder: [feld('V', N.V, 'kN', L.V), feld('M', N.M, 'kNm', L.MF)],
+                    loesung: () => loesungSchnittSymmetrisch(a)
+                });
+                liste.push({
+                    titel: 'Querkraft- und Momentenverlauf',
+                    frage: 'Stellen Sie den Querkraft- und Momentenverlauf zeichnerisch maßstäblich dar. Tragen Sie die Werte an den markanten Stellen ein.',
+                    operatoren: ['zeichnen'],
+                    felder: [],
+                    loesung: () => '<p>Vergleiche deine Zeichnung mit der Lösung: Unter einer Gleichlast verläuft V als schräge Gerade und M als Parabel; M ist dort am größten, wo V = 0 ist. „Maßstäblich“ heißt: Längen und Werte in einem gewählten Maßstab, zum Beispiel 1 cm ≙ 1 m und eine runde Zahl von kN bzw. kNm je cm.</p>',
+                    zeichnung: 'verlauf'
+                });
+            }
+            if (a.teil === 'auflager' || a.teil === 'schnittgroessen') {
+                liste.push({
+                    titel: 'Auflagerkräfte',
+                    frage: `Machen Sie den Träger frei und berechnen Sie die Auflagerkräfte ${N.A} und ${N.B}.`,
+                    operatoren: ['freimachen', 'berechnen'],
+                    felder: [feld('A', N.A, 'kN', L.A), feld('B', N.B, 'kN', L.B)],
+                    loesung: () => loesungAuflager(a),
+                    zeichnung: 'frei'
+                });
+            }
+            if (a.teil === 'schnittgroessen') {
+                const felder = [feld('V', N.V, 'kN', L.V), feld('x0', 'x₀', 'm', L.x0), feld('MF', N.MF, 'kNm', L.MF)];
+                if (L.MA !== undefined) felder.push(feld('MA', N.MA, 'kNm', L.MA));
+                if (L.MB !== undefined) felder.push(feld('MB', N.MB, 'kNm', L.MB));
+                const kragarm = L.MA !== undefined || L.MB !== undefined;
+                liste.push({
+                    titel: 'Schnittgrößen',
+                    frage: `Ermitteln Sie den Betrag der maximalen Querkraft ${N.V}, die Stelle x₀ mit V = 0 (von A aus) und das maximale Feldmoment ${N.MF}` +
+                        (kragarm ? ` sowie das Stützmoment ${L.MA !== undefined ? N.MA : N.MB} mit Vorzeichen.` : '.'),
+                    operatoren: ['ermitteln'],
+                    felder,
+                    loesung: () => loesungSchnitt(a),
+                    zeichnung: 'verlauf'
+                });
+            }
+            if (a.teil === 'verlauf') {
+                liste.push({
+                    titel: 'Querkraft- und Momentenverlauf',
+                    frage: 'Berechnen Sie die Auflagerkräfte und skizzieren Sie den Querkraft- und den Momentenverlauf. Tragen Sie die Werte an den markanten Stellen ein (Auflager, Einzellasten, Stelle mit V = 0, Kragarmende).',
+                    operatoren: ['berechnen', 'skizzieren'],
+                    felder: [],
+                    loesung: () => loesungAuflager(a, false) + loesungSchnitt(a),
+                    zeichnung: 'verlauf',
+                    selbst: true
+                });
+            }
+            return liste;
+        }
+
+        // ================= Lösungswege =================
+        const zeile = inhalt => `<p>${inhalt}</p>`;
+        const ergebnis = inhalt => `<p class="font-bold text-fuchsia-900">${inhalt}</p>`;
+
+        function loesungLastannahme(a) {
+            const d = a.decke, r = d.last, holz = a.art === 'holz';
+            const zeilen = r.schichten.map(s => {
+                const rechnung = `${zw(s.d, 4)} m · ${zw(s.gamma, 1)} kN/m³` + (s.faktor !== 1 ? ` · ${zw(s.faktor, 4)}` : '');
+                return `<tr><td>${s.name}${s.faktor !== 1 ? '<br><span class="text-xs text-slate-500">im Gefach: · (e − b) / e</span>' : ''}</td><td>${rechnung}</td><td class="zahl">${zw(s.g)}</td></tr>`;
+            });
+            if (holz) {
+                const b = d.balken;
+                zeilen.push(`<tr><td>Balken (über e verteilt)</td><td>b · h · γ / e = ${zw(b.b / 100, 3)} · ${zw(b.h / 100, 3)} · ${zw(b.gamma, 1)} / ${zw(b.e / 100, 4)}</td><td class="zahl">${zw(r.gBalkenFlaeche)}</td></tr>`);
+            }
+            zeilen.push(`<tr class="summe"><td colspan="2">Eigengewicht ${N.gk} = Σ</td><td class="zahl">${zw(r.gk)} kN/m²</td></tr>`);
+            const gefach = holz && r.schichten.some(s => s.faktor !== 1)
+                ? `<p class="text-xs text-slate-500">Gefachanteil (e − b) / e = (${zw(d.balken.e, 1)} − ${zw(d.balken.b, 1)}) / ${zw(d.balken.e, 1)} = ${zw(r.gefachanteil, 4)}: Schichten zwischen den Balken füllen nur das Gefach.</p>`
+                : '';
+            const wand = d.trennwand.wert > 0 ? ` + Trennwandzuschlag ${zw(d.trennwand.wert, 1)} kN/m²` : ' (kein Trennwandzuschlag)';
+            return `<div class="overflow-x-auto"><table class="pa-table"><thead><tr><th>Schicht</th><th>Rechnung d · γ</th><th class="zahl">g in kN/m²</th></tr></thead><tbody>${zeilen.join('')}</tbody></table></div>` +
+                gefach +
+                zeile(`Nutzlast Kategorie ${d.nutzung.kat}: ${zw(d.nutzung.qk, 1)} kN/m²${wand}`) +
+                ergebnis(`${N.gk} = ${f2(r.gk)} kN/m² &nbsp;|&nbsp; ${N.qk} = ${zw(d.nutzung.qk, 1)}${d.trennwand.wert > 0 ? ' + ' + zw(d.trennwand.wert, 1) : ''} = ${f2(r.qk)} kN/m²`);
+        }
+
+        function loesungBemessung(a) {
+            const d = a.decke, r = d.last, holz = a.art === 'holz';
+            const e = r.einzugsbreite;
+            const breite = holz ? `Balkenabstand e = ${zw(e, 4)} m` : `Einzugsbreite des Unterzugs ${zw(e, 2)} m`;
+            return zeile(`Streckenlast = Flächenlast · ${breite}:`) +
+                zeile(`charakteristisch: ${N.gk} · ${holz ? 'e' : 'b'} = ${zw(r.gk)} · ${zw(e, 4)} = ${zw(r.gStrecke)} kN/m &nbsp;|&nbsp; ${N.qk} · ${holz ? 'e' : 'b'} = ${zw(r.qk)} · ${zw(e, 4)} = ${zw(r.qStrecke)} kN/m`) +
+                zeile(`${N.gd} = 1,35 · ${zw(r.gStrecke)} = ${zw(r.gdStrecke)} kN/m`) +
+                zeile(`${N.qd} = 1,5 · ${zw(r.qStrecke)} = ${zw(r.qdStrecke)} kN/m`) +
+                ergebnis(`${N.gd} = ${f2(r.gdStrecke)} kN/m &nbsp;|&nbsp; ${N.qd} = ${f2(r.qdStrecke)} kN/m &nbsp;|&nbsp; ${N.Ed} = ${zw(r.gdStrecke)} + ${zw(r.qdStrecke)} = ${f2(r.EdStrecke)} kN/m`);
+        }
+
+        function loesungStuetzweite(a) {
+            const sw = a.stuetzweite;
+            if (sw.regel === 'faktor') {
+                return zeile(`Vereinfacht: ${N.leff} = 1,05 · ${N.ln}`) +
+                    ergebnis(`${N.leff} = 1,05 · ${f2(sw.ln)} = ${zw(sw.leff, 4)} m`) +
+                    '<p class="text-xs text-slate-500">Mit den Auflagertiefen wäre ' + `${N.leff} = ${f2(sw.ln)} + ${zw(sw.t1, 4)} / 2 + ${zw(sw.t2, 4)} / 2 = ${zw(sw.ln + sw.t1 / 2 + sw.t2 / 2, 4)} m.</p>`;
+            }
+            return zeile(`Die Auflagerkraft wirkt in der Mitte der Auflagertiefe: Auflageranteil a = t / 2 an jedem Ende.`) +
+                zeile(`${N.leff} = ${N.ln} + t₁ / 2 + t₂ / 2 = ${f2(sw.ln)} + ${zw(sw.t1, 4)} / 2 + ${zw(sw.t2, 4)} / 2 = ${f2(sw.ln)} + ${zw(sw.a1, 4)} + ${zw(sw.a2, 4)}`) +
+                ergebnis(`${N.leff} = ${zw(sw.leff, 4)} m`) +
+                '<p class="text-xs text-slate-500">Nach DIN EN 1992-1-1, 5.3.2.2, gilt a = min(h / 2; t / 2); hier ist t ≤ h, also a = t / 2. In manchen Musterlösungen steht vereinfacht ' +
+                `${N.leff} = 1,05 · ${N.ln} = ${zw(1.05 * sw.ln, 4)} m.</p>`;
+        }
+
+const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflagerkräfte ersetzt – am Festlager A ${N.A} und ${sub('A', 'Ed,H')}, am Loslager B nur ${N.B}. ΣF<sub>x</sub> = 0: ${sub('A', 'Ed,H')} = 0, weil keine waagerechten Lasten wirken.`);
+        function loesungAuflagerSymmetrisch(a) {
+            const Ed = a.loesung.Ed, l = a.loesung.leff;
+            return FREIMACHEN() + zeile(`Gleichlast über die ganze Stützweite, symmetrisch: Jedes Auflager trägt die Hälfte der Gesamtlast ${N.Ed} · ${N.leff}.`) +
+                ergebnis(`${N.A} = ${N.B} = ${N.Ed} · ${N.leff} / 2 = ${zw(Ed)} · ${zw(l, 4)} / 2 = ${f2(a.loesung.A)} kN`) +
+                zeile(`Kontrolle ΣF<sub>z</sub> = 0: ${N.A} + ${N.B} = ${zw(2 * a.loesung.A)} kN = ${zw(Ed)} · ${zw(l, 4)} ✓`);
+        }
+
+        function loesungSchnittSymmetrisch(a) {
+            const Ed = a.loesung.Ed, l = a.loesung.leff;
+            return zeile(`Die größte Querkraft tritt direkt an den Auflagern auf:`) +
+                ergebnis(`${N.V} = ${N.A} = ${f2(a.loesung.V)} kN`) +
+                zeile(`V = 0 in Feldmitte, x₀ = ${N.leff} / 2 = ${zw(l / 2, 4)} m – dort ist M am größten:`) +
+                ergebnis(`${N.M} = ${N.Ed} · ${N.leff}² / 8 = ${zw(Ed)} · ${zw(l, 4)}² / 8 = ${f2(a.loesung.MF)} kNm`);
+        }
+
+        // Rechenweg für den Einfeldträger mit Zahlen (rechenwegEinfeldtraeger aus statik-core.js)
+        function rechenweg(a) { return rechenwegEinfeldtraeger({ L: a.system.L, pointLoads: a.system.pointLoads, udls: a.system.udls }); }
+        function resName(a, t) { return t.art === 'F' ? lastName(a, t.index) : sub('F', 'q'); }
+
+        function loesungAuflager(a, mitFreimachen) {
+            const rw = rechenweg(a), L = a.system.L;
+            const lasten = rw.lasten.map(t => t.art === 'F'
+                ? `${resName(a, t)} = ${zw(t.R, 2)} kN bei x = ${zw(t.xs)} m`
+                : `${resName(a, t)} = ${N.Ed} · l = ${zw(t.q)} · ${zw(t.l)} = ${zw(t.R)} kN bei x<sub>S</sub> = ${zw(t.xs)} m (Schwerpunkt)`);
+            const summe = arm => {
+                const terme = rw.lasten.filter(t => Math.abs(arm(t)) > 1e-9);
+                return { text: terme.map(t => `${z(t.R)} · ${z(arm(t))}`).join(' + ') || '0', wert: terme.reduce((s, t) => s + t.R * arm(t), 0) };
+            };
+            const umB = summe(t => L - t.xs), umA = summe(t => t.xs);
+            return (mitFreimachen === false ? '' : FREIMACHEN()) + zeile('Lasten als Resultierende (x von Auflager A aus, links von A negativ):') +
+                `<div class="pl-3 space-y-0.5">${lasten.map(t => `<p>${t}</p>`).join('')}</div>` +
+                zeile(`ΣM um B = 0: ${N.A} · L = Σ F · (L − x)`) +
+                zeile(`${N.A} · ${zw(L)} = ${umB.text} = ${zw(umB.wert)} kNm`) +
+                ergebnis(`${N.A} = ${zw(umB.wert)} / ${zw(L)} = ${f2(rw.A)} kN`) +
+                zeile(`ΣM um A = 0: ${N.B} · L = Σ F · x`) +
+                zeile(`${N.B} · ${zw(L)} = ${umA.text} = ${zw(umA.wert)} kNm`) +
+                ergebnis(`${N.B} = ${zw(umA.wert)} / ${zw(L)} = ${f2(rw.B)} kN`) +
+                zeile(`Kontrolle ΣF<sub>z</sub> = 0: ${N.A} + ${N.B} = ${zw(rw.A)} + ${zw(rw.B)} = ${zw(rw.A + rw.B)} kN = Summe der Lasten ${zw(rw.summe)} kN ✓`);
+        }
+
+        // Stelle der größten Querkraft (Betrag) mit Beschreibung
+        function groessteQuerkraft(a) {
+            const tr = a.traeger, s = a.system, d = 1e-7;
+            let best = { wert: 0, x: 0, seite: '' };
+            tr.kritischeStellen.forEach(x => {
+                [[x - d, 'links'], [x + d, 'rechts']].forEach(([xx, seite]) => {
+                    if (xx < -s.L_kl - 1e-9 || xx > s.L + s.L_kr + 1e-9) return;
+                    const v = tr.schnitt(xx).Q;
+                    if (Math.abs(v) > Math.abs(best.wert) + 1e-9) best = { wert: v, x, seite };
+                });
+            });
+            const ort = Math.abs(best.x) < 1e-9 ? 'am Auflager A' : Math.abs(best.x - s.L) < 1e-9 ? 'am Auflager B' : `bei x = ${zw(best.x)} m`;
+            return Object.assign(best, { ort: `${ort} (${best.seite} davon)` });
+        }
+
+        function loesungSchnitt(a) {
+            const rw = rechenweg(a), L = a.loesung;
+            const html = [];
+            const vmax = groessteQuerkraft(a);
+            html.push(zeile(`Größte Querkraft: Werte direkt links und rechts der Auflager und Einzellasten vergleichen. |V| ist am größten ${vmax.ort}:`));
+            html.push(ergebnis(`${N.V} = |${zw(vmax.wert, 2)}| = ${f2(Math.abs(vmax.wert))} kN`));
+            const feld = rw.feld;
+            if (feld) {
+                if (feld.art === 'strecke') {
+                    const s0 = Math.abs(feld.s) < 1e-9;
+                    const vText = feld.vTerme.length === 1 ? N.A
+                        : feld.vTerme.map(t => (t.art === 'A' ? z(t.wert) : ' − ' + (t.art === 'q' ? `${z(t.q)} · ${zw(t.l)}` : z(t.wert)))).join('');
+                    html.push(zeile(`V wechselt zwischen x = ${zw(feld.s)} m und x = ${zw(feld.e)} m das Vorzeichen. Querkraft rechts von x = ${zw(feld.s)} m: V = ${vText} = ${zw(feld.Vs)} kN`));
+                    html.push(zeile(`Dort wirkt ${N.Ed} = ${zw(feld.qAbschnitt)} kN/m: V(x) = ${zw(feld.Vs)} − ${zw(feld.qAbschnitt)} · ${s0 ? 'x' : `(x − ${zw(feld.s)})`} = 0`));
+                    html.push(ergebnis(`x₀ = ${s0 ? '' : `${zw(feld.s)} + `}${zw(feld.Vs)} / ${zw(feld.qAbschnitt)} = ${f2(feld.x0)} m`));
+                } else {
+                    html.push(zeile(`V springt an der Einzellast bei x = ${zw(feld.x0)} m von ${zw(feld.Vlinks)} kN auf ${zw(feld.Vrechts)} kN, also von + nach −:`));
+                    html.push(ergebnis(`x₀ = ${f2(feld.x0)} m`));
+                }
+                const mText = feld.mTerme.map((t, i) => {
+                    const faktoren = t.art === 'q' ? `${zw(Math.abs(t.q))} · ${zw(t.l)} · ${zw(t.arm)}` : `${zw(Math.abs(t.R))} · ${zw(t.arm)}`;
+                    const minus = t.beitrag < 0;
+                    return i === 0 ? (minus ? '−' : '') + faktoren : (minus ? ' − ' : ' + ') + faktoren;
+                }).join('') || '0';
+                html.push(zeile(`Feldmoment = Summe der Momente aller Kräfte links von x₀ (Kraft · Hebelarm bis x₀):`));
+                html.push(ergebnis(`${N.MF} = ${mText} = ${f2(feld.M)} kNm`));
+            }
+            const stuetz = (name, sm, seite) => {
+                const innen = sm.terme.map(t => (t.art === 'q' ? `${z(t.q)} · ${zw(t.l)} · ${zw(t.arm)}` : `${z(t.R)} · ${zw(t.arm)}`)).join(' + ');
+                html.push(zeile(`Stützmoment = −Σ Last · Abstand zum Auflager (Lasten auf dem ${seite} Kragarm), negativ = Zug oben:`));
+                html.push(ergebnis(`${name} = −(${innen}) = ${f2(sm.M)} kNm`));
+            };
+            if (L.MA !== undefined) stuetz(N.MA, rw.MA, 'linken');
+            if (L.MB !== undefined) stuetz(N.MB, rw.MB, 'rechten');
+            return html.join('');
+        }
+
+        // ================= Darstellung =================
+        function zeigeAufgabe() {
+            const a = aufgabe;
+            document.getElementById('codeAnzeige').textContent = a.code;
+            const kopf = `<p class="font-bold text-slate-800 mb-1">${TEIL_NAMEN[a.teil]}${istDecke(a) || a.stuetzweite ? ` – ${a.art === 'holz' ? 'Holzbalkendecke' : 'Stahlbetondecke'}` : ''}</p>`;
+            let text = '';
+            if (istDecke(a)) text += `<p>${deckenBeschreibung(a)}</p>`;
+            if (a.teil === 'komplett') {
+                text += `<p class="mt-2">${a.art === 'holz' ? 'Die Balken liegen' : 'Der Unterzug liegt'} als Einfeldträger auf Mauerwerk: ${auflagerText(a)}.</p>`;
+            } else if (a.teil === 'leff') {
+                text += `<p>Ein ${bauteilText(a)} liegt als Einfeldträger auf Mauerwerk: ${auflagerText(a)}.</p>`;
+            } else if (a.system) {
+                text += `<p>${systemText(a)} Die Lasten sind Bemessungswerte.</p>`;
+            }
+            document.getElementById('aufgabeText').innerHTML = kopf + text;
+            document.getElementById('aufgabeDaten').innerHTML = istDecke(a) ? aufbauTabelle(a) : '';
+            document.getElementById('tabellenHilfe').classList.toggle('hidden', !istDecke(a));
+            document.getElementById('tabellenInhalt').innerHTML = tabellenHilfe();
+
+            const mitSkizze = !!(a.stuetzweite || a.system);
+            document.getElementById('skizzeFigur').classList.toggle('hidden', !mitSkizze);
+            document.getElementById('skizzeText').textContent = a.stuetzweite
+                ? 'Skizze nicht maßstäblich. Die Auflagerkraft wirkt in der Mitte der Auflagertiefe t.'
+                : 'Skizze nicht maßstäblich. Lasten sind Bemessungswerte.';
+            if (mitSkizze) skizze.setze((ctx, W, H) => zeichneSkizze(ctx, W, H, a));
+
+            teile = erstelleTeile(a);
+            const buchstabe = i => String.fromCharCode(97 + i);
+            document.getElementById('teilaufgaben').innerHTML = teile.map((t, i) => `
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm" data-teilnr="${i}">
+                    <p class="font-bold text-slate-800">${buchstabe(i)}) ${t.titel}</p>
+                    <p class="text-sm text-slate-700 mt-1">${t.frage}</p>
+                    ${operatorText(t.operatoren || [])}
+                    ${t.felder.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">${t.felder.map(f => `
+                        <div class="flex items-center gap-2">
+                            <label for="in_${f.id}" class="w-16 shrink-0 text-sm font-semibold text-slate-700">${f.name} =</label>
+                            <input id="in_${f.id}" type="number" step="any" inputmode="decimal" class="w-28 border border-slate-300 rounded-lg px-2 py-1.5 text-sm" autocomplete="off">
+                            <span class="text-sm text-slate-500 w-12">${f.einheit}</span>
+                            <span id="fb_${f.id}" class="text-lg" aria-live="polite"></span>
+                        </div>`).join('')}</div>` : ''}
+                    <button type="button" class="pa-btn-loesung mt-3 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors" data-teilnr="${i}" aria-expanded="false">💡 Lösung ${buchstabe(i)}) zeigen</button>
+                    <div class="pa-loesung hidden mt-3 bg-fuchsia-50/40 rounded-r-lg p-3 text-sm text-slate-700 space-y-1" id="loesung_${i}">
+                        ${t.zeichnung === 'frei' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="210" data-responsive="1" role="img" aria-label="Freigemachter Träger: Lasten und Auflagerkräfte als Pfeile, Auflager durch die Kräfte ersetzt"></canvas><figcaption class="text-xs text-slate-500 mt-1">Freikörperbild: Die Auflager sind durch die Auflagerkräfte ersetzt (Richtung angenommen).</figcaption></figure>` : ''}
+                        ${t.loesung()}
+                        ${t.zeichnung === 'verlauf' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="520" data-responsive="1" role="img" aria-label="Träger mit Lasten, Querkraftverlauf V und Momentenverlauf M mit den Werten an den markanten Stellen"></canvas></figure>` : ''}
+                        ${t.selbst ? `<div class="pt-2 border-t border-fuchsia-100 mt-2"><p class="font-semibold">Wie gut passt deine Skizze?</p>
+                            <div class="flex flex-wrap gap-2 mt-1">
+                                <button type="button" class="pa-selbst text-sm font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-3 py-1.5 rounded-lg disabled:opacity-40" data-wert="2">✅ stimmt</button>
+                                <button type="button" class="pa-selbst text-sm font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-lg disabled:opacity-40" data-wert="1">◐ teilweise</button>
+                                <button type="button" class="pa-selbst text-sm font-bold bg-rose-100 hover:bg-rose-200 text-rose-800 px-3 py-1.5 rounded-lg disabled:opacity-40" data-wert="0">❌ noch nicht</button>
+                            </div></div>` : ''}
+                    </div>
+                </div>`).join('');
+
+            // Zeichnungen der Verläufe erst beim Aufdecken anlegen (Größe stimmt nur bei sichtbarer Zeichenfläche)
+            verlaufZeichnungen = {};
+            geprueft = false;
+            vorherGezeigt = {};
+            const nurSkizze = teile.every(t => !t.felder.length);
+            const pruefen = document.getElementById('btnPruefen');
+            pruefen.disabled = false;
+            pruefen.classList.toggle('hidden', nurSkizze);
+            document.getElementById('ergebnis').classList.add('hidden');
+            document.getElementById('btnAlleLoesungen').textContent = '💡 Alle Lösungen zeigen';
+        }
+
+        let verlaufZeichnungen = {};
+        function loesungZeigen(i, an) {
+            const box = document.getElementById('loesung_' + i);
+            const knopf = document.querySelector(`.pa-btn-loesung[data-teilnr="${i}"]`);
+            const buchstabe = String.fromCharCode(97 + i);
+            box.classList.toggle('hidden', !an);
+            knopf.setAttribute('aria-expanded', an ? 'true' : 'false');
+            knopf.textContent = an ? `🙈 Lösung ${buchstabe}) ausblenden` : `💡 Lösung ${buchstabe}) zeigen`;
+            if (an && !geprueft) vorherGezeigt[i] = true;
+            const art = teile[i].zeichnung;
+            if (an && art) {
+                const canvas = document.getElementById('zeichnung_' + i);
+                if (!verlaufZeichnungen[i]) {
+                    verlaufZeichnungen[i] = art === 'frei'
+                        ? responsiveCanvas(canvas, () => SYSTEM_Y + 118, (ctx, W, H) => zeichneFreikoerper(ctx, W, H, aufgabe))
+                        : responsiveCanvas(canvas, () => VERLAUF_OBEN + 130 + 52 + 140 + 22, (ctx, W, H) => zeichneVerlauf(ctx, W, H, aufgabe));
+                }
+                verlaufZeichnungen[i].zeichne();
+            }
+        }
+
+        document.getElementById('teilaufgaben').addEventListener('click', e => {
+            const knopf = e.target.closest('.pa-btn-loesung');
+            if (knopf) {
+                const i = Number(knopf.dataset.teilnr);
+                loesungZeigen(i, document.getElementById('loesung_' + i).classList.contains('hidden'));
+                return;
+            }
+            const selbst = e.target.closest('.pa-selbst');
+            if (selbst) selbstEinschaetzung(Number(selbst.dataset.wert));
+        });
+
+        document.getElementById('btnAlleLoesungen').addEventListener('click', () => {
+            const alleOffen = teile.every((t, i) => !document.getElementById('loesung_' + i).classList.contains('hidden'));
+            teile.forEach((t, i) => loesungZeigen(i, !alleOffen));
+            document.getElementById('btnAlleLoesungen').textContent = alleOffen ? '💡 Alle Lösungen zeigen' : '🙈 Alle Lösungen ausblenden';
+        });
+
+        // ================= Prüfen und Protokoll =================
+        function kurzbeschreibung(a) {
+            const teileText = [`${TEIL_NAMEN[a.teil]}, Code ${a.code}`];
+            if (istDecke(a)) teileText.push(`${deckenName(a)}, Nutzung ${a.decke.nutzung.kat}`);
+            if (a.stuetzweite) teileText.push(`l_n = ${f2(a.stuetzweite.ln)} m, t = ${cm(a.stuetzweite.t1)}/${cm(a.stuetzweite.t2)} cm (${a.regel === 'faktor' ? '1,05 · l_n' : 'a = t/2'})`);
+            if (a.system && a.teil !== 'komplett') teileText.push(`Träger L = ${f2(a.system.L)} m (${a.system.typ})`);
+            return teileText.join('; ');
+        }
+        const textName = html => html.replace(/<sub>/g, '_').replace(/<\/sub>/g, '');
+
+        document.getElementById('btnPruefen').addEventListener('click', () => {
+            if (!aufgabe || geprueft) return;
+            geprueft = true;
+            document.getElementById('btnPruefen').disabled = true;
+            const felder = teile.reduce((alle, t) => alle.concat(t.felder), []);
+            let richtig = 0;
+            const details = [];
+            const hinweise = [];
+            felder.forEach(f => {
+                const roh = document.getElementById('in_' + f.id).value;
+                const ok = pruefeWert(roh, f.soll);
+                const wert = roh === '' ? NaN : Number(String(roh).replace(',', '.'));
+                document.getElementById('fb_' + f.id).textContent = ok ? '✅' : '❌';
+                if (ok) richtig++;
+                details.push(`${textName(f.name)}: eingegeben ${isNaN(wert) ? '—' : fmt(wert) + ' ' + f.einheit} / richtig ${f2(f.soll)} ${f.einheit} ${ok ? '✅' : '❌'}`);
+                // typische Fehler
+                if (!ok && !isNaN(wert)) {
+                    if (f.id === 'leff' && aufgabe.stuetzweite) {
+                        const sw = aufgabe.stuetzweite;
+                        const andere = aufgabe.regel === 'faktor' ? sw.ln + sw.t1 / 2 + sw.t2 / 2 : 1.05 * sw.ln;
+                        if (pruefeWert(wert, andere)) hinweise.push(aufgabe.regel === 'faktor'
+                            ? `${N.leff}: Du hast mit den Auflagertiefen gerechnet – eingestellt ist die vereinfachte Regel ${N.leff} = 1,05 · ${N.ln}.`
+                            : `${N.leff}: Du hast mit 1,05 · ${N.ln} gerechnet – eingestellt ist ${N.leff} = ${N.ln} + t₁/2 + t₂/2.`);
+                        if (pruefeWert(wert, sw.ln + sw.t1 + sw.t2)) hinweise.push(`${N.leff}: Die ganze Auflagertiefe t zählt nicht – nur die Hälfte (Mitte des Auflagers).`);
+                    }
+                    if (f.id === 'gk' && aufgabe.decke && pruefeWert(wert / 100, f.soll)) hinweise.push(`${N.gk}: etwa 100-mal zu groß – Dicken in Metern einsetzen.`);
+                    if (['MA', 'MB', 'MF'].indexOf(f.id) >= 0 && pruefeWert(-wert, f.soll)) hinweise.push(`${f.name}: Betrag stimmt, aber das Vorzeichen nicht (Stützmoment am Kragarm negativ, Feldmoment positiv).`);
+                    if (f.id === 'A' && aufgabe.loesung.B !== undefined && Math.abs(aufgabe.loesung.A - aufgabe.loesung.B) > 0.1 && pruefeWert(wert, aufgabe.loesung.B)) hinweise.push(`${N.A} und ${N.B} vertauscht? Beim ΣM um B entsteht A.`);
+                    if (f.id === 'qk' && aufgabe.decke && aufgabe.decke.trennwand.wert > 0 && pruefeWert(wert, aufgabe.decke.nutzung.qk)) hinweise.push(`${N.qk}: Der Trennwandzuschlag gehört zur Nutzlast.`);
+                }
+            });
+            const gesamt = felder.length;
+            const gezeigt = Object.keys(vorherGezeigt).map(i => String.fromCharCode(97 + Number(i)) + ')');
+            sessionLog8.push({
+                zeit: new Date().toLocaleTimeString('de-DE'),
+                aufgabe: kurzbeschreibung(aufgabe),
+                details: gezeigt.length ? details.concat([`Lösung vor dem Prüfen angesehen: ${gezeigt.join(', ')}`]) : details,
+                richtig, gesamt
+            });
+            protokollAnzeigen();
+            fortschritt.save();
+
+            teile.forEach((t, i) => loesungZeigen(i, true));
+            document.getElementById('btnAlleLoesungen').textContent = '🙈 Alle Lösungen ausblenden';
+            const box = document.getElementById('ergebnis');
+            box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-900', 'bg-amber-50', 'text-amber-900');
+            const alles = richtig === gesamt;
+            box.classList.add(alles ? 'bg-emerald-50' : 'bg-amber-50', alles ? 'text-emerald-900' : 'text-amber-900');
+            box.innerHTML = `<p class="font-bold">${alles ? '🎉 Alles richtig!' : `${richtig}/${gesamt} richtig.`} Die Lösungswege stehen jetzt bei den Teilaufgaben.</p>` +
+                (hinweise.length ? `<ul class="list-disc pl-5 mt-1">${hinweise.map(h => `<li>💡 ${h}</li>`).join('')}</ul>` : '') +
+                `<p class="text-xs mt-2">Weiter mit „Neue Aufgabe“.</p>`;
+        });
+
+        function selbstEinschaetzung(wert) {
+            if (!aufgabe || geprueft) return;
+            geprueft = true;
+            document.querySelectorAll('.pa-selbst').forEach(k => { k.disabled = true; });
+            const text = ['noch nicht richtig', 'teilweise richtig', 'stimmt'][wert];
+            sessionLog8.push({
+                zeit: new Date().toLocaleTimeString('de-DE'),
+                aufgabe: kurzbeschreibung(aufgabe),
+                details: [`Skizze von V und M selbst verglichen: ${text}`],
+                richtig: wert, gesamt: 2
+            });
+            protokollAnzeigen();
+            fortschritt.save();
+            const box = document.getElementById('ergebnis');
+            box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-900', 'bg-amber-50', 'text-amber-900');
+            box.classList.add(wert === 2 ? 'bg-emerald-50' : 'bg-amber-50', wert === 2 ? 'text-emerald-900' : 'text-amber-900');
+            box.innerHTML = `<p class="font-bold">Eingetragen: Skizze ${text}.</p><p class="text-xs mt-2">Weiter mit „Neue Aufgabe“.</p>`;
+        }
+
+        function protokollAnzeigen() {
+            document.getElementById('logCount8').textContent = sessionLog8.length;
+            document.getElementById('btnExportLog8').disabled = sessionLog8.length === 0;
+        }
+        document.getElementById('btnExportLog8').addEventListener('click', () => {
+            exportProtocol(8, 'Prüfungsaufgaben', document.getElementById('studentName8').value, sessionLog8);
+        });
+
+        // ================= Zeichnungen =================
+        const FARBE = { traeger: '#334155', last: '#dc2626', auflager: '#15803d', V: '#0284c7', M: '#ea580c', mass: '#64748b', text: '#334155' };
+
+        function pfeil(ctx, x, y1, y2, farbe, breite) {
+            ctx.save();
+            ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = breite || 2;
+            ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2 - 7); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x - 5, y2 - 8); ctx.lineTo(x + 5, y2 - 8); ctx.lineTo(x, y2); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+
+        // Pfeil in beliebiger Richtung von (x1, y1) nach (x2, y2), Spitze bei (x2, y2)
+        function pfeilVon(ctx, x1, y1, x2, y2, farbe, breite) {
+            const w = Math.atan2(y2 - y1, x2 - x1), k = 9;
+            ctx.save();
+            ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = breite || 2;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(w) * (k - 1), y2 - Math.sin(w) * (k - 1)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - k * Math.cos(w) + 5 * Math.sin(w), y2 - k * Math.sin(w) - 5 * Math.cos(w));
+            ctx.lineTo(x2 - k * Math.cos(w) - 5 * Math.sin(w), y2 - k * Math.sin(w) + 5 * Math.cos(w));
+            ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+
+        // Maßlinie mit Endstrichen und mittiger Beschriftung (Text mit _{…} für Indizes)
+        function masslinie(ctx, x1, x2, y, text, farbe) {
+            ctx.save();
+            ctx.strokeStyle = farbe || FARBE.mass; ctx.fillStyle = farbe || FARBE.mass; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+            [x1, x2].forEach(x => { ctx.beginPath(); ctx.moveTo(x - 4, y + 4); ctx.lineTo(x + 4, y - 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 6); ctx.stroke(); });
+            ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            fillTextSub(ctx, text, (x1 + x2) / 2, y - 3);
+            ctx.restore();
+        }
+
+        // Höhe der Aufgabenskizze je nach Art der Aufgabe
+        const SYSTEM_Y = 92;
+        function skizzenHoehe(a) {
+            if (!a) return 190;
+            if (a.stuetzweite) return a.teil === 'komplett' ? 200 : 166;
+            return SYSTEM_Y + 92;
+        }
+
+        function zeichneSkizze(ctx, W, H, a) {
+            if (a.stuetzweite) zeichneAuflagerSkizze(ctx, W, H, a);
+            else zeichneSystem(ctx, W, a, { y: SYSTEM_Y, mitWerten: false });
+        }
+
+        // Balken auf zwei Wänden: lichte Weite, Auflagertiefen und wirksame Stützweite (nicht maßstäblich bei t)
+        function zeichneAuflagerSkizze(ctx, W, H, a) {
+            const sw = a.stuetzweite, komplett = a.teil === 'komplett';
+            const rand = 24, gesamt = sw.ln + sw.t1 + sw.t2;
+            const k = (W - 2 * rand) / gesamt;
+            const t1 = Math.max(16, sw.t1 * k), t2 = Math.max(16, sw.t2 * k);
+            const ln = W - 2 * rand - t1 - t2;
+            const xA = rand, xI1 = rand + t1, xI2 = xI1 + ln, xE = xI2 + t2;
+            const yB = komplett ? 66 : 56, hB = 14, yW = yB + hB, hW = 44;
+            // Last aus der Decke (nur komplette Aufgabe)
+            if (komplett) {
+                ctx.fillStyle = 'rgba(220,38,38,0.08)';
+                ctx.fillRect(xA, yB - 34, xE - xA, 22);
+                const n = Math.max(6, Math.round((xE - xA) / 60));
+                for (let i = 0; i <= n; i++) pfeil(ctx, xA + (xE - xA) * i / n, yB - 34, yB - 2, FARBE.last, 1.5);
+                ctx.fillStyle = FARBE.last; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+                fillTextSub(ctx, W < 480 ? 'Last E_{d} (selbst berechnen)' : 'Last aus der Decke: E_{d} = g_{d} + q_{d} (selbst berechnen)', W / 2, yB - 37);
+            }
+            // Wände (Mauerwerk schraffiert)
+            [[xA, t1], [xI2, t2]].forEach(([x, b]) => {
+                ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x, yW, b, hW);
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1; ctx.strokeRect(x, yW, b, hW);
+                ctx.save(); ctx.beginPath(); ctx.rect(x, yW, b, hW); ctx.clip();
+                for (let s = -hW; s < b + hW; s += 8) { ctx.beginPath(); ctx.moveTo(x + s, yW + hW); ctx.lineTo(x + s + hW, yW); ctx.stroke(); }
+                ctx.restore();
+            });
+            // Balken
+            ctx.fillStyle = a.art === 'holz' ? '#d6b48a' : '#cbd5e1';
+            ctx.fillRect(xA, yB, xE - xA, hB);
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.5; ctx.strokeRect(xA, yB, xE - xA, hB);
+            // Auflagerpunkte in der Mitte der Auflagertiefe
+            const pA = xA + t1 / 2, pB = xI2 + t2 / 2;
+            const yM = yW + hW + 22, yEff = komplett ? yM + 46 : yB - 24;
+            ctx.setLineDash([4, 4]); ctx.strokeStyle = '#a21caf'; ctx.lineWidth = 1.2;
+            [pA, pB].forEach(x => { ctx.beginPath(); ctx.moveTo(x, komplett ? yB - 2 : yEff - 6); ctx.lineTo(x, komplett ? yEff + 6 : yW + hW + 4); ctx.stroke(); });
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#a21caf';
+            [pA, pB].forEach(x => { ctx.beginPath(); ctx.arc(x, yB + hB, 3.5, 0, Math.PI * 2); ctx.fill(); });
+            // Maßkette t₁ | l_n | t₂, die Auflagertiefen darunter beschriftet
+            masslinie(ctx, xA, xI1, yM, '');
+            masslinie(ctx, xI1, xI2, yM, `l_{n} = ${f2(sw.ln)} m`);
+            masslinie(ctx, xI2, xE, yM, '');
+            // Beschriftung der Auflagertiefen mit weißem Grund (die gestrichelte Wirkungslinie läuft dahinter)
+            ctx.font = '12px sans-serif'; ctx.textBaseline = 'top';
+            [[`t_{1} = ${cm(sw.t1)} cm`, xA, 'left'], [`t_{2} = ${cm(sw.t2)} cm`, xE, 'right']].forEach(([text, x, ausrichtung]) => {
+                const b = ctx.measureText(text.replace(/[_{}]/g, '')).width + 4;
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(ausrichtung === 'left' ? x - 2 : x - b + 2, yM + 6, b, 16);
+                ctx.fillStyle = FARBE.mass; ctx.textAlign = ausrichtung;
+                fillTextSub(ctx, text, x, yM + 7);
+            });
+            masslinie(ctx, pA, pB, yEff, 'l_{eff} = ?', '#a21caf');
+        }
+
+        // Träger mit Auflagern, Lasten und Maßkette. y = Trägerachse.
+        // mitWerten: Auflagerkräfte unter den Auflagern (Lösung), die Maßkette rückt dafür nach unten.
+        function zeichneSystem(ctx, W, a, opt) {
+            const s = a.system;
+            const xmin = -s.L_kl, xmax = s.L + s.L_kr;
+            const rand = opt.frei ? 64 : 40;   // freigemacht: Platz für den waagerechten Pfeil A_Ed,H
+            const px = x => rand + (x - xmin) / (xmax - xmin) * (W - 2 * rand);
+            const y = opt.y;
+            // Gleichlast
+            s.udls.forEach(u => {
+                const x1 = px(u.start), x2 = px(u.end);
+                ctx.fillStyle = 'rgba(220,38,38,0.08)'; ctx.fillRect(x1, y - 30, x2 - x1, 24);
+                ctx.strokeStyle = FARBE.last; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x1, y - 30); ctx.lineTo(x2, y - 30); ctx.stroke();
+                const n = Math.max(4, Math.round((x2 - x1) / 45));
+                for (let i = 0; i <= n; i++) pfeil(ctx, x1 + (x2 - x1) * i / n, y - 30, y - 4, FARBE.last, 1.3);
+                ctx.fillStyle = FARBE.last; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+                fillTextSub(ctx, `E_{d} = ${f2(u.q)} kN/m`, x1 + 2, y - 33);
+            });
+            // Einzellasten: Beschriftung neben dem Pfeil über der Gleichlast; liegen zwei Beschriftungen
+            // übereinander, rückt die zweite eine Zeile höher
+            let belegtBis = -Infinity;
+            const sortiert = s.pointLoads.map((p, i) => ({ p, i })).sort((u, v) => u.p.x - v.p.x);
+            sortiert.forEach(({ p, i }, k) => {
+                const x = px(p.x);
+                const name = s.pointLoads.length > 1 ? `F_{d,${i + 1}}` : 'F_{d}';
+                const text = `${name} = ${zw(p.F, 2)} kN`;
+                ctx.font = 'bold 12px sans-serif';
+                const b = ctx.measureText(text.replace(/[_{}]/g, '')).width;
+                // erste von mehreren Lasten links vom Pfeil beschriften (sonst kreuzt der nächste Pfeil den Text)
+                const linksVomPfeil = (sortiert.length > 1 && k === 0 && x - 6 - b >= 4) || x + 6 + b > W - 4;
+                const links = linksVomPfeil ? x - 6 - b : x + 6;
+                const hoch = links < belegtBis + 6 ? 16 : 0;
+                pfeil(ctx, x, y - 66 - hoch, y - 2, FARBE.last, 2.5);
+                ctx.fillStyle = FARBE.last; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+                fillTextSub(ctx, text, links, y - 68 - hoch);
+                if (!hoch) belegtBis = links + b;
+            });
+            // Träger
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(px(xmin), y); ctx.lineTo(px(xmax), y); ctx.stroke(); ctx.lineCap = 'butt';
+            let yM = y + 52;
+            if (opt.frei) {
+                // Freikörperbild: Auflager durch die Auflagerkräfte ersetzt (Festlager A: senkrecht und waagerecht)
+                const farbe = FARBE.auflager;
+                pfeilVon(ctx, px(0), y + 54, px(0), y + 5, farbe, 2.5);
+                pfeilVon(ctx, px(0) - 48, y + 12, px(0) - 4, y + 12, farbe, 2.5);
+                pfeilVon(ctx, px(s.L), y + 54, px(s.L), y + 5, farbe, 2.5);
+                ctx.fillStyle = farbe; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
+                ctx.textAlign = 'left'; fillTextSub(ctx, 'A_{Ed,V}', px(0) + 6, y + 36);
+                ctx.textAlign = 'right'; fillTextSub(ctx, 'A_{Ed,H}', px(0) - 6, y + 18);
+                ctx.textAlign = px(s.L) + 62 > W ? 'right' : 'left';
+                fillTextSub(ctx, 'B_{Ed,V}', px(s.L) + (ctx.textAlign === 'right' ? -6 : 6), y + 36);
+                yM = y + 74;
+            } else {
+                drawSupport(ctx, px(0), y + 3, 'fest');
+                drawSupport(ctx, px(s.L), y + 3, 'los');
+                ctx.fillStyle = FARBE.text; ctx.font = 'bold 13px sans-serif'; ctx.textBaseline = 'middle';
+                ctx.textAlign = 'right'; ctx.fillText('A', px(0) - 18, y + 16);
+                ctx.textAlign = 'left'; ctx.fillText('B', px(s.L) + 18, y + 16);
+            }
+            if (opt.mitWerten) {
+                // Auflagerkräfte unter den Auflagern; passen beide nicht nebeneinander, steht B eine Zeile tiefer
+                const tr = a.traeger;
+                ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+                const texte = [[`A_{Ed,V} = ${f2(tr.A)} kN`, px(0)], [`B_{Ed,V} = ${f2(tr.B)} kN`, px(s.L)]];
+                const lagen = texte.map(([t, x]) => {
+                    const b = ctx.measureText(t.replace(/[_{}]/g, '')).width;
+                    return Math.min(Math.max(x - b / 2, 4), W - 4 - b);
+                });
+                const breiteA = ctx.measureText(texte[0][0].replace(/[_{}]/g, '')).width;
+                const zweiZeilen = lagen[0] + breiteA + 10 > lagen[1];
+                ctx.fillStyle = FARBE.text;
+                fillTextSub(ctx, texte[0][0], lagen[0], y + 39);
+                fillTextSub(ctx, texte[1][0], lagen[1], y + 39 + (zweiZeilen ? 16 : 0));
+                yM = y + (zweiZeilen ? 88 : 74);
+            }
+            // Maßkette: Auflager, Einzellasten, Kragarmenden
+            const stellen = [...new Set([xmin, 0, s.L, xmax].concat(s.pointLoads.map(p => p.x)).map(x => Math.round(x * 1000) / 1000))].sort((p, q) => p - q);
+            for (let i = 0; i < stellen.length - 1; i++) {
+                const x1 = px(stellen[i]), x2 = px(stellen[i + 1]);
+                if (x2 - x1 < 2) continue;
+                masslinie(ctx, x1, x2, yM, x2 - x1 > 46 ? `${zw(stellen[i + 1] - stellen[i], 2)} m` : '');
+            }
+            if (stellen.length > 3 || s.L_kl > 0 || s.L_kr > 0) masslinie(ctx, px(0), px(s.L), yM + 22, `L = ${f2(s.L)} m`);
+            return px;
+        }
+
+        // Lösung zum Freimachen: Träger mit Lasten, Auflager durch Auflagerkräfte ersetzt
+        function zeichneFreikoerper(ctx, W, H, a) {
+            zeichneSystem(ctx, W, a, { y: SYSTEM_Y, frei: true });
+        }
+
+        // Lösung: System, Querkraft- und Momentenverlauf mit Werten an den markanten Stellen
+        const VERLAUF_OBEN = SYSTEM_Y + 130;
+        function zeichneVerlauf(ctx, W, H, a) {
+            const s = a.system, tr = a.traeger;
+            const xmin = -s.L_kl, xmax = s.L + s.L_kr;
+            const px = zeichneSystem(ctx, W, a, { y: SYSTEM_Y, mitWerten: true });
+            const stellen = diagrammStellen(tr, xmin, xmax, (xmax - xmin) / 300);
+            const werte = stellen.map(x => ({ x, s: tr.schnitt(x) }));
+            const belegt = [];
+            const frei = (l, o, b, h) => !belegt.some(r => l < r.l + r.b && l + b > r.l && o < r.o + r.h && o + h > r.o);
+            // Beschriftung an einer Stelle, bei Platzmangel nach oben/unten ausweichen
+            function wert(text, x, y, farbe, nachOben, ausrichtung) {
+                ctx.font = 'bold 11px sans-serif';
+                const b = ctx.measureText(text).width + 4, h = 13;
+                const l0 = ausrichtung === 'right' ? x - b : ausrichtung === 'left' ? x : x - b / 2;
+                const versuche = nachOben ? [-16, -30, 4, 18] : [4, 18, -16, -30];
+                for (const dy of versuche) {
+                    const o = y + dy, l = Math.min(Math.max(l0, 2), W - b - 2);
+                    if (frei(l, o, b, h)) {
+                        belegt.push({ l, o, b, h });
+                        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(l, o, b, h);
+                        ctx.fillStyle = farbe; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+                        ctx.fillText(text, l + 2, o + 1);
+                        return;
+                    }
+                }
+            }
+            function diagramm(titel, feldName, oben, hoehe, farbe, nachUnten) {
+                const ws = werte.map(w => w.s[feldName]);
+                const maxPos = Math.max(0, ...ws), maxNeg = Math.max(0, ...ws.map(v => -v));
+                const summe = Math.max(maxPos + maxNeg, 1e-9);
+                // V: positiv nach oben; M: positiv nach unten (Zugseite)
+                const anteilOben = nachUnten ? maxNeg / summe : maxPos / summe;
+                const nullY = oben + 14 + (hoehe - 14) * (summe > 1e-6 ? anteilOben : 0.5);
+                const k = (hoehe - 14) / summe;
+                const py = v => (nachUnten ? nullY + v * k : nullY - v * k);
+                ctx.fillStyle = farbe; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+                ctx.fillText(titel, 8, oben + 2);
+                belegt.push({ l: 6, o: oben - 14, b: ctx.measureText(titel).width + 6, h: 16 });
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(px(xmin), nullY); ctx.lineTo(px(xmax), nullY); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(px(werte[0].x), nullY);
+                werte.forEach(w => ctx.lineTo(px(w.x), py(w.s[feldName])));
+                ctx.lineTo(px(werte[werte.length - 1].x), nullY); ctx.closePath();
+                ctx.fillStyle = farbe === FARBE.V ? 'rgba(2,132,199,0.12)' : 'rgba(234,88,12,0.12)'; ctx.fill();
+                ctx.strokeStyle = farbe; ctx.lineWidth = 2.2; ctx.stroke();
+                return { py, nullY };
+            }
+            const hoeheV = 130, hoeheM = 140;
+            const v = diagramm('Querkraft V in kN', 'Q', VERLAUF_OBEN, hoeheV, FARBE.V, false);
+            const m = diagramm('Moment M in kNm', 'M', VERLAUF_OBEN + hoeheV + 52, hoeheM, FARBE.M, true);
+            // markante Stellen
+            const d = 1e-7;
+            const kritisch = [...new Set(tr.kritischeStellen.map(x => Math.round(x * 1e6) / 1e6))].filter(x => x >= xmin - 1e-9 && x <= xmax + 1e-9).sort((p, q) => p - q);
+            // V-Werte links und rechts jeder Stelle; ist V im Abschnitt davor konstant (keine Streckenlast),
+            // steht der Wert nur einmal am Anfang des Abschnitts
+            let vorher = null;
+            kritisch.forEach(x => {
+                const links = x - d >= xmin ? tr.schnitt(x - d).Q : null;
+                const rechts = x + d <= xmax ? tr.schnitt(x + d).Q : null;
+                const konstant = links !== null && vorher !== null && Math.abs(links - vorher) < 0.005;
+                vorher = rechts;
+                if (links !== null && Math.abs(links) > 0.005 && !konstant) wert(f2(links), px(x) - 3, v.py(links), FARBE.V, links > 0, 'right');
+                if (rechts !== null && Math.abs(rechts) > 0.005 && (links === null || Math.abs(rechts - links) > 0.005)) wert(f2(rechts), px(x) + 3, v.py(rechts), FARBE.V, rechts > 0, 'left');
+                const M = tr.schnitt(x).M;
+                if (Math.abs(M) > 0.005) wert(f2(M), px(x), m.py(M), FARBE.M, M < 0, 'center');
+            });
+            // Stelle V = 0 mit größtem Feldmoment
+            const L = a.loesung;
+            if (L.x0 !== undefined) {
+                const x0 = px(L.x0);
+                ctx.setLineDash([4, 4]); ctx.strokeStyle = '#a21caf'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(x0, v.nullY - 4); ctx.lineTo(x0, m.py(L.MF)); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = '#a21caf'; ctx.beginPath(); ctx.arc(x0, m.py(L.MF), 4, 0, Math.PI * 2); ctx.fill();
+                wert(`x₀ = ${f2(L.x0)} m`, x0 + 4, v.nullY, '#a21caf', true, 'left');
+                wert(`max M = ${f2(L.MF)}`, x0, m.py(L.MF) + 4, FARBE.M, false, 'center');
+            }
+        }
+
+        // ================= Aufgabe erzeugen und laden =================
+        const skizze = responsiveCanvas(document.getElementById('skizze'), () => skizzenHoehe(aufgabe), null);
+
+        function neueAufgabe(seed) {
+            const s = seed === undefined ? Math.floor(Math.random() * 932067) : seed;
+            aufgabe = erzeugePruefungsaufgabe({ teil: einstellungen.teil, deckenart: einstellungen.deckenart, regel: einstellungen.regel, seed: s });
+            zeigeAufgabe();
+            fortschritt.save();
+        }
+
+        function einstellungenAnzeigen() {
+            document.querySelectorAll('.pa-teil').forEach(k => k.setAttribute('aria-pressed', k.dataset.teil === einstellungen.teil ? 'true' : 'false'));
+            document.getElementById('deckenart').value = einstellungen.deckenart;
+            document.getElementById('regel').value = einstellungen.regel;
+            const t = einstellungen.teil;
+            document.getElementById('wahlDecke').classList.toggle('opacity-40', ['komplett', 'lastannahme', 'leff'].indexOf(t) < 0);
+            document.getElementById('deckenart').disabled = ['komplett', 'lastannahme', 'leff'].indexOf(t) < 0;
+            document.getElementById('wahlRegel').classList.toggle('opacity-40', ['komplett', 'leff'].indexOf(t) < 0);
+            document.getElementById('regel').disabled = ['komplett', 'leff'].indexOf(t) < 0;
+        }
+
+        document.getElementById('teilAuswahl').addEventListener('click', e => {
+            const k = e.target.closest('.pa-teil');
+            if (!k) return;
+            einstellungen.teil = k.dataset.teil;
+            einstellungenAnzeigen();
+            neueAufgabe();
+        });
+        document.getElementById('deckenart').addEventListener('change', e => { einstellungen.deckenart = e.target.value; neueAufgabe(); });
+        document.getElementById('regel').addEventListener('change', e => { einstellungen.regel = e.target.value; neueAufgabe(); });
+        document.getElementById('btnNeu').addEventListener('click', () => neueAufgabe());
+
+        function ladeCode(text, still) {
+            const c = leseAufgabencode(text);
+            const hinweis = document.getElementById('codeHinweis');
+            if (!c) {
+                if (!still) {
+                    hinweis.textContent = `„${String(text).trim()}“ ist kein gültiger Aufgabencode – bitte die sechs Zeichen prüfen (ohne 0, 1, I und O).`;
+                    hinweis.className = 'text-xs text-rose-700 font-semibold mt-2';
+                }
+                return false;
+            }
+            einstellungen = { teil: c.teil, deckenart: c.deckenart, regel: c.regel };
+            einstellungenAnzeigen();
+            neueAufgabe(c.seed);
+            hinweis.textContent = `Aufgabe ${aufgabe.code} geladen: ${TEIL_NAMEN[c.teil]}.`;
+            hinweis.className = 'text-xs text-emerald-700 font-semibold mt-2';
+            return true;
+        }
+        document.getElementById('btnCode').addEventListener('click', () => ladeCode(document.getElementById('codeEingabe').value));
+        document.getElementById('codeEingabe').addEventListener('keydown', e => { if (e.key === 'Enter') ladeCode(e.target.value); });
+
+        // Lernfortschritt (optional, nur auf diesem Gerät): Einstellungen, aktuelle Aufgabe mit Eingaben, Protokoll
+        let fortschritt = { save() {} };
+        einstellungenAnzeigen();
+        neueAufgabe();
+        fortschritt = initLearningProgress(8, {
+            capture: () => {
+                const eingaben = {};
+                document.querySelectorAll('#teilaufgaben input').forEach(i => { eingaben[i.id] = i.value; });
+                return { einstellungen, code: aufgabe ? aufgabe.code : null, eingaben, sessionLog8 };
+            },
+            restore: data => {
+                if (!data) return;
+                sessionLog8 = Array.isArray(data.sessionLog8) ? data.sessionLog8 : [];
+                protokollAnzeigen();
+                if (data.code && ladeCode(data.code, true)) {
+                    document.getElementById('codeHinweis').textContent = 'Gespeicherte Aufgabe wiederhergestellt.';
+                    Object.keys(data.eingaben || {}).forEach(id => {
+                        const input = document.getElementById(id);
+                        if (input) input.value = data.eingaben[id];
+                    });
+                }
+            }
+        });
+
+        // Code aus der Adresse (z. B. modul-8-pruefungsaufgaben.html?code=3WW-U6V) hat Vorrang
+        const codeAusAdresse = new URLSearchParams(window.location.search).get('code');
+        if (codeAusAdresse) ladeCode(codeAusAdresse);
+    </script>
+</body>
+</html>

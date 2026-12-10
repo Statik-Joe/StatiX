@@ -770,6 +770,198 @@ function erzeugeTraegerAufgabe(rnd = Math.random, art) {
     throw new Error('Keine passende Aufgabe gefunden.');
 }
 
+// ==========================================================================
+// Prüfungsaufgaben (Modul 8): zufällige Aufgaben im Stil der Abschlussprüfung, wiederholbar über einen Code
+// ==========================================================================
+
+// Zufallszahlen aus einem Startwert (mulberry32): gleicher Startwert → gleiche Folge, also gleiche Aufgabe.
+// Liefert eine Funktion wie Math.random (Werte 0 ≤ z < 1).
+function zufallsgenerator(seed) {
+    let a = seed >>> 0;
+    return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+// Was geübt wird, aus welcher Decke die Last kommt und wie die wirksame Stützweite bestimmt wird
+const PRUEFUNG_TEILE = ['komplett', 'lastannahme', 'leff', 'auflager', 'schnittgroessen', 'verlauf'];
+const PRUEFUNG_DECKEN = ['zufall', 'holz', 'beton'];
+const PRUEFUNG_REGELN = ['auflager', 'faktor'];
+
+// Aufgabencode: 5 Zeichen für Einstellungen und Startwert, 1 Prüfzeichen, angezeigt als „ABC-DEF“.
+// Nur Zeichen, die sich nicht verwechseln lassen (ohne 0, 1, I, O). Ein Tippfehler in einem Zeichen
+// fällt immer auf (ungerade Gewichte im Prüfzeichen).
+const CODE_ZEICHEN = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CODE_EINSTELLUNGEN = PRUEFUNG_TEILE.length * PRUEFUNG_DECKEN.length * PRUEFUNG_REGELN.length;   // 36
+const CODE_STARTWERTE = Math.floor(Math.pow(32, 5) / CODE_EINSTELLUNGEN);                            // 932 067
+
+function codePruefzeichen(werte) {
+    return werte.reduce((summe, w, i) => summe + (2 * i + 1) * w, 0) % 32;
+}
+
+function aufgabencode({ teil, deckenart, regel, seed }) {
+    const e = PRUEFUNG_TEILE.indexOf(teil) + PRUEFUNG_TEILE.length *
+        (PRUEFUNG_DECKEN.indexOf(deckenart) + PRUEFUNG_DECKEN.length * PRUEFUNG_REGELN.indexOf(regel));
+    let n = seed * CODE_EINSTELLUNGEN + e;
+    const werte = [];
+    for (let i = 0; i < 5; i++) { werte.unshift(n % 32); n = Math.floor(n / 32); }
+    werte.push(codePruefzeichen(werte));
+    const text = werte.map(w => CODE_ZEICHEN[w]).join('');
+    return text.slice(0, 3) + '-' + text.slice(3);
+}
+
+// Liest einen eingetippten Code (Groß-/Kleinschreibung, Leerzeichen und Bindestriche egal).
+// Rückgabe { teil, deckenart, regel, seed } oder null bei ungültigem Code.
+function leseAufgabencode(eingabe) {
+    const text = String(eingabe || '').toUpperCase().replace(/[\s\-–]/g, '');
+    if (text.length !== 6) return null;
+    const werte = text.split('').map(z => CODE_ZEICHEN.indexOf(z));
+    if (werte.some(w => w < 0)) return null;
+    if (codePruefzeichen(werte.slice(0, 5)) !== werte[5]) return null;
+    const n = werte.slice(0, 5).reduce((summe, w) => summe * 32 + w, 0);
+    const seed = Math.floor(n / CODE_EINSTELLUNGEN);
+    let e = n % CODE_EINSTELLUNGEN;
+    if (seed >= CODE_STARTWERTE) return null;
+    const teil = PRUEFUNG_TEILE[e % PRUEFUNG_TEILE.length]; e = Math.floor(e / PRUEFUNG_TEILE.length);
+    const deckenart = PRUEFUNG_DECKEN[e % PRUEFUNG_DECKEN.length]; e = Math.floor(e / PRUEFUNG_DECKEN.length);
+    return { teil, deckenart, regel: PRUEFUNG_REGELN[e], seed };
+}
+
+// Wirksame Stützweite l_eff [m] aus der lichten Weite l_n und den Auflagertiefen t₁, t₂ [m]:
+//   regel 'auflager': l_eff = l_n + a₁ + a₂ mit a = t / 2 (wie im Unterricht; nach DIN EN 1992-1-1, 5.3.2.2,
+//                     gilt a = min(h / 2; t / 2) – die Aufgaben haben deshalb immer t ≤ h, dann ist beides gleich)
+//   regel 'faktor':   l_eff = 1,05 · l_n (vereinfacht, so in manchen Musterlösungen)
+function wirksameStuetzweite(ln, t1, t2, regel) {
+    if (regel === 'faktor') return { regel, ln, leff: 1.05 * ln };
+    const a1 = t1 / 2, a2 = t2 / 2;
+    return { regel: 'auflager', ln, t1, t2, a1, a2, leff: ln + a1 + a2 };
+}
+
+// Zufällige Decke wie in der Abschlussprüfung. art: 'holz' (Holzbalkendecke, Last je Balken) oder 'beton'
+// (Stahlbetondecke auf einem Unterzug, Last je Unterzug über die Einzugsbreite, ohne Eigengewicht des Unterzugs).
+// Schichten von oben nach unten mit Dicke d in cm; lage 'zwischen' = im Gefach zwischen den Balken.
+// Rückgabe mit der Lastannahme aus berechneDeckenlast (Dicken dort in m).
+function erzeugeDeckenaufgabe(rnd, art) {
+    const stufe = (min, max, schritt) => Math.round((min + rnd() * (max - min)) / schritt) * schritt;
+    const wahl = liste => liste[Math.floor(rnd() * liste.length)];
+    const r2 = x => Math.round(x * 100) / 100;
+    const baustoff = id => LAST_BAUSTOFFE.find(b => b.id === id);
+    const schicht = (id, d, lage) => ({ id, name: baustoff(id).name, d: r2(d), gamma: baustoff(id).gamma, lage: lage || 'oben' });
+    const holz = art === 'holz';
+    const schichten = [];
+    let balken = null, unterzug = null, breite = 1, nutzungen;
+    if (holz) {
+        balken = { b: wahl([8, 10, 12, 14]), h: wahl([18, 20, 22, 24, 26]), e: wahl([50, 62.5, 70, 80]), gamma: 4.2 };
+        schichten.push(schicht('nadelholz', stufe(2.2, 3.2, 0.2)));
+        schichten.push(wahl([schicht('holzfaser', stufe(2, 4, 1)), schicht('mineralwolle', stufe(2, 4, 1))]));
+        if (rnd() < 0.5) schichten.push(schicht('osb', wahl([1.8, 2.2, 2.5])));
+        if (rnd() < 0.7) {
+            schichten.push(wahl([
+                schicht('mineralwolle', stufe(8, Math.min(16, balken.h - 2), 2), 'zwischen'),
+                schicht('holzfaser', stufe(8, Math.min(16, balken.h - 2), 2), 'zwischen'),
+                schicht('sandkies', stufe(4, 8, 1), 'zwischen')
+            ]));
+        }
+        schichten.push(wahl([schicht('gipskarton', 1.25, 'unten'), schicht('kalkzementputz', stufe(1.5, 2, 0.5), 'unten')]));
+        nutzungen = ['A2', 'A3', 'B1'];
+    } else {
+        const belag = wahl(['fliesen', 'parkett', null]);
+        if (belag) schichten.push(schicht(belag, belag === 'fliesen' ? 1 : stufe(1, 2, 0.5)));
+        schichten.push(schicht(wahl(['zementestrich', 'calciumsulfatestrich']), stufe(4, 7, 0.5)));
+        schichten.push(schicht(wahl(['mineralwolle', 'eps']), stufe(2, 5, 1)));
+        schichten.push(schicht('stahlbeton', stufe(16, 26, 2)));
+        if (rnd() < 0.6) schichten.push(schicht('kalkzementputz', stufe(1, 2, 0.5)));
+        breite = r2(stufe(2.5, 5, 0.25));
+        unterzug = { b: wahl([24, 30]), h: wahl([40, 45, 50, 55, 60]) };
+        nutzungen = ['A2', 'A3', 'B1', 'C1', 'D1'];
+    }
+    const kat = wahl(nutzungen), wandId = wahl(['keiner', 'bis3', 'bis5']);
+    const nutzung = NUTZLASTEN.find(n => n.kat === kat);
+    const trennwand = TRENNWANDZUSCHLAEGE.find(t => t.id === wandId);
+    const last = berechneDeckenlast({
+        schichten: schichten.map(s => ({ name: s.name, d: s.d / 100, gamma: s.gamma, lage: holz ? s.lage : 'oben' })),
+        balken: holz ? { b: balken.b / 100, h: balken.h / 100, gamma: balken.gamma, e: balken.e / 100 } : null,
+        nutzlast: nutzung.qk,
+        trennwand: trennwand.wert,
+        breite: holz ? undefined : breite
+    });
+    return { typ: holz ? 'holz' : 'beton', schichten, balken, unterzug, breite, nutzung, trennwand, last };
+}
+
+// Lichte Weite und Auflagertiefen [m] für einen Holzbalken (Auflager auf Mauerwerk) bzw. einen Unterzug
+// (auf Wänden). Die Auflagertiefe ist nie größer als die Bauteilhöhe h [cm] (siehe wirksameStuetzweite).
+function erzeugeStuetzweite(rnd, art, h) {
+    const stufe = (min, max, schritt) => Math.round((min + rnd() * (max - min)) / schritt) * schritt;
+    const wahl = liste => liste[Math.floor(rnd() * liste.length)];
+    const tiefen = (art === 'holz' ? [10, 12, 14, 15, 16, 18] : [17.5, 24, 30, 36.5]).filter(t => t <= h);
+    const ln = Math.round(stufe(art === 'holz' ? 3 : 3.5, art === 'holz' ? 5.5 : 6.5, 0.05) * 100) / 100;
+    const t1 = wahl(tiefen);
+    const t2 = rnd() < 0.6 ? t1 : wahl(tiefen);
+    return { ln, t1: t1 / 100, t2: t2 / 100 };
+}
+
+// Prüfungsaufgabe aus den Einstellungen { teil, deckenart, regel, seed } (siehe PRUEFUNG_TEILE …).
+// Gleiche Einstellungen → gleiche Aufgabe (Code zum Teilen). Lasten des Trägers sind Bemessungswerte.
+// Rückgabe: { teil, deckenart, regel, seed, code, decke?, stuetzweite?, system?, loesung }
+//   system:  { L, L_kl, L_kr, pointLoads, udls, typ } wie bei erzeugeTraegerAufgabe
+//   loesung: je nach Teil gk, qk [kN/m²], gd, qd, Ed [kN/m], leff [m], A, B, V (= |V|max) [kN], x0 [m],
+//            MF, MA, MB [kNm]
+function erzeugePruefungsaufgabe(einstellungen) {
+    const { teil, regel, seed } = einstellungen;
+    const deckenart = einstellungen.deckenart || 'zufall';
+    const rnd = zufallsgenerator(seed + 1);
+    const art = deckenart === 'zufall' ? (rnd() < 0.5 ? 'holz' : 'beton') : deckenart;
+    const aufgabe = { teil, deckenart, regel, seed, code: aufgabencode({ teil, deckenart, regel, seed }), art };
+    const loesung = {};
+
+    const traegerLoesung = system => {
+        const traeger = berechneTraeger(system);
+        const xmin = -(system.L_kl || 0), xmax = system.L + (system.L_kr || 0);
+        const momente = momenteEinfeldtraeger(traeger, system.L, xmin, xmax);
+        const ex = extremwerte(traeger, xmin, xmax, 0.01);
+        Object.assign(loesung, { A: traeger.A, B: traeger.B, V: Math.abs(ex.maxQ) });
+        if (momente.feld) Object.assign(loesung, { x0: momente.feld.x0, MF: momente.feld.M });
+        if (system.L_kl > 0) loesung.MA = momente.MA;
+        if (system.L_kr > 0) loesung.MB = momente.MB;
+        return traeger;
+    };
+
+    if (teil === 'komplett' || teil === 'lastannahme') {
+        const decke = erzeugeDeckenaufgabe(rnd, art);
+        aufgabe.decke = decke;
+        Object.assign(loesung, { gk: decke.last.gk, qk: decke.last.qk, gd: decke.last.gdStrecke, qd: decke.last.qdStrecke });
+    }
+    if (teil === 'komplett' || teil === 'leff') {
+        const h = art === 'holz'
+            ? (aufgabe.decke ? aufgabe.decke.balken.h : [18, 20, 22, 24, 26][Math.floor(rnd() * 5)])
+            : (aufgabe.decke ? aufgabe.decke.unterzug.h : [40, 45, 50, 55, 60][Math.floor(rnd() * 5)]);
+        if (!aufgabe.decke) aufgabe.bauteil = art === 'holz'
+            ? { art, b: [8, 10, 12, 14][Math.floor(rnd() * 4)], h }
+            : { art, b: [24, 30][Math.floor(rnd() * 2)], h };
+        const sw = erzeugeStuetzweite(rnd, art, h);
+        aufgabe.stuetzweite = wirksameStuetzweite(sw.ln, sw.t1, sw.t2, regel);
+        Object.assign(aufgabe.stuetzweite, { t1: sw.t1, t2: sw.t2 });
+        loesung.leff = aufgabe.stuetzweite.leff;
+    }
+    if (teil === 'komplett') {
+        const L = aufgabe.stuetzweite.leff;
+        loesung.Ed = loesung.gd + loesung.qd;
+        aufgabe.system = { typ: 'gleichlast', L, L_kl: 0, L_kr: 0, pointLoads: [], udls: [{ q: loesung.Ed, start: 0, end: L }] };
+        aufgabe.traeger = traegerLoesung(aufgabe.system);
+    }
+    if (teil === 'auflager' || teil === 'schnittgroessen' || teil === 'verlauf') {
+        const t = erzeugeTraegerAufgabe(rnd);
+        aufgabe.system = { typ: t.typ, L: t.L, L_kl: t.L_kl, L_kr: t.L_kr, pointLoads: t.pointLoads, udls: t.udls };
+        aufgabe.traeger = traegerLoesung(aufgabe.system);
+    }
+    aufgabe.loesung = loesung;
+    return aufgabe;
+}
+
 // Für die automatischen Tests unter Node.js exportieren (im Browser ohne Wirkung)
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
@@ -786,6 +978,16 @@ if (typeof module !== 'undefined' && module.exports) {
         pruefeWert,
         erzeugeTraegerAufgabe,
         TRAEGER_AUFGABENARTEN,
+        zufallsgenerator,
+        PRUEFUNG_TEILE,
+        PRUEFUNG_DECKEN,
+        PRUEFUNG_REGELN,
+        aufgabencode,
+        leseAufgabencode,
+        wirksameStuetzweite,
+        erzeugeDeckenaufgabe,
+        erzeugeStuetzweite,
+        erzeugePruefungsaufgabe,
         LAST_BAUSTOFFE,
         NUTZLASTEN,
         TRENNWANDZUSCHLAEGE,
