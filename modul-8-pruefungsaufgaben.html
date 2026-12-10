@@ -149,7 +149,7 @@
                 <h2 id="titelTeile" class="font-extrabold text-slate-800 text-lg">3. Teilaufgaben</h2>
                 <button id="btnAlleLoesungen" type="button" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition-colors">💡 Alle Lösungen zeigen</button>
             </div>
-            <p class="text-xs text-slate-500 mb-3">Die Aufgaben sind wie in der Abschlussprüfung mit Operatoren formuliert; unter jeder Aufgabe steht, was der Operator verlangt (Operatorenliste des Hessischen Kultusministeriums für Bautechnik, Stand August 2024). Ergebnisse auf 2 Nachkommastellen runden; Rundungstoleranz 2 %, mindestens 0,05. Die Lösung jeder Teilaufgabe lässt sich einzeln aufdecken – praktisch fürs Besprechen im Plenum.</p>
+            <p class="text-xs text-slate-500 mb-3">Die Aufgaben sind wie in der Abschlussprüfung mit Operatoren formuliert; unter jeder Aufgabe steht, was der Operator verlangt (Operatorenliste des Hessischen Kultusministeriums für Bautechnik, Stand August 2026). Ergebnisse auf 2 Nachkommastellen runden; Rundungstoleranz 2 %, mindestens 0,05. Die Lösung jeder Teilaufgabe lässt sich einzeln aufdecken – praktisch fürs Besprechen im Plenum.</p>
             <div id="teilaufgaben" class="space-y-4"></div>
 
             <div class="mt-4 flex flex-col sm:flex-row gap-2">
@@ -261,7 +261,9 @@
         // ================= Operatoren =================
         // Wortlaut (Definition, Anforderungsbereich) aus: Hessisches Ministerium für Kultus, Bildung und Chancen,
         // „Operatoren in den Fächern Bautechnik, Elektrotechnik, Informationstechnik, Maschinenbautechnik,
-        // Medienproduktionstechnik“, Abschlussprüfung Fachoberschule 2025, Stand August 2024.
+        // Medienproduktionstechnik“, Abschlussprüfung Fachoberschule (ZAP 2027), Stand August 2026.
+        // Die hier verwendeten fünf Operatoren sind gegenüber der Fassung von August 2024 unverändert;
+        // neu in der Liste ist nur „erstellen“ (I–II).
         const OPERATOREN = {
             ermitteln: { name: 'ermitteln', afb: 'II', def: 'einen Zusammenhang oder eine Lösung finden und das Ergebnis formulieren' },
             berechnen: { name: 'berechnen/bestimmen', afb: 'i. d. R. I–II', def: 'Ergebnisse von einem Ansatz ausgehend durch Rechenoperationen oder grafische Lösungsmethoden gewinnen' },
