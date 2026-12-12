@@ -94,7 +94,7 @@
                 </button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
                 <div id="wahlDecke">
                     <label for="deckenart" class="block text-xs font-bold text-slate-500 mb-1">Decke</label>
                     <select id="deckenart" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
@@ -108,6 +108,13 @@
                     <select id="regel" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
                         <option value="auflager">l_eff = l_n + t₁/2 + t₂/2 (Auflagertiefe halbiert)</option>
                         <option value="faktor">l_eff = 1,05 · l_n (vereinfacht)</option>
+                    </select>
+                </div>
+                <div id="wahlWichten">
+                    <label for="wichten" class="block text-xs font-bold text-slate-500 mb-1">Wichten γ der Schichten</label>
+                    <select id="wichten" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                        <option value="angeben">in der Aufgabe angeben</option>
+                        <option value="tabellenbuch">selbst nachschlagen (wie in der Prüfung)</option>
                     </select>
                 </div>
             </div>
@@ -142,7 +149,7 @@
                     <figcaption id="skizzeText" class="text-xs text-slate-500 mt-1"></figcaption>
                 </figure>
                 <details id="tabellenHilfe" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                    <summary class="cursor-pointer font-bold text-slate-600">📖 Tabellen: Nutzlasten und Trennwandzuschlag (DIN EN 1991-1-1/NA)</summary>
+                    <summary class="cursor-pointer font-bold text-slate-600">📖 Tabellen: Wichten, Nutzlasten und Trennwandzuschlag (DIN EN 1991-1-1)</summary>
                     <div id="tabellenInhalt" class="overflow-x-auto mt-2"></div>
                 </details>
             </div>
@@ -180,7 +187,10 @@
             komplett: 'Komplette Aufgabe', lastannahme: 'Lastannahme', leff: 'Wirksame Stützweite',
             auflager: 'Auflagerkräfte', schnittgroessen: 'Schnittgrößen', verlauf: 'V- und M-Verlauf skizzieren'
         };
-        let einstellungen = { teil: 'komplett', deckenart: 'zufall', regel: 'auflager' };
+        // wichten: 'angeben' (γ in der Schichttabelle) oder 'tabellenbuch' (selbst nachschlagen wie in der Prüfung);
+        // ändert nur die Anzeige, nicht die Aufgabe – deshalb nicht im Aufgabencode
+        let einstellungen = { teil: 'komplett', deckenart: 'zufall', regel: 'auflager', wichten: 'angeben' };
+        const wichtenAngeben = () => einstellungen.wichten !== 'tabellenbuch';
         let aufgabe = null;          // aus erzeugePruefungsaufgabe (statik-core.js)
         let teile = [];              // Teilaufgaben der aktuellen Aufgabe
         let geprueft = false;        // gleiche Aufgabe nur einmal werten
@@ -239,26 +249,43 @@
         function deckenBeschreibung(a) {
             const d = a.decke;
             const nutzung = `Nutzung: Kategorie ${d.nutzung.kat} – ${d.nutzung.name}. Trennwände: ${d.trennwand.name}.`;
+            const nachschlagen = wichtenAngeben() ? '' : ' Die Wichten γ der Baustoffe entnehmen Sie dem Tabellenbuch.';
             if (a.art === 'holz') {
-                return `Eine Holzbalkendecke hat den unten angegebenen Aufbau. Die Balken (Nadelholz C24, b/h = ${zw(d.balken.b, 1)}/${zw(d.balken.h, 1)} cm, ` +
-                    `γ = ${zw(d.balken.gamma, 1)} kN/m³) liegen im Abstand e = ${zw(d.balken.e, 1)} cm. ${nutzung}`;
+                return `Eine Holzbalkendecke hat den unten angegebenen Aufbau. Die Balken (Nadelholz C24, b/h = ${zw(d.balken.b, 1)}/${zw(d.balken.h, 1)} cm` +
+                    `${wichtenAngeben() ? `, γ = ${zw(d.balken.gamma, 1)} kN/m³` : ''}) liegen im Abstand e = ${zw(d.balken.e, 1)} cm. ${nutzung}${nachschlagen}`;
             }
             return `Eine Stahlbetondecke mit dem unten angegebenen Aufbau liegt auf einem Stahlbeton-Unterzug b/h = ${d.unterzug.b}/${d.unterzug.h} cm. ` +
-                `Einzugsbreite des Unterzugs: ${f2(d.breite)} m (Eigengewicht des Unterzugs nicht berücksichtigen). ${nutzung}`;
+                `Einzugsbreite des Unterzugs: ${f2(d.breite)} m (Eigengewicht des Unterzugs nicht berücksichtigen). ${nutzung}${nachschlagen}`;
         }
 
         function aufbauTabelle(a) {
             const d = a.decke, holz = a.art === 'holz';
             const lagen = { oben: 'über', zwischen: 'zwischen', unten: 'unter' };
-            return `<table class="pa-table"><thead><tr><th>Schicht (von oben nach unten)</th>${holz ? '<th>Lage zu den Balken</th>' : ''}<th class="zahl">Dicke</th><th class="zahl">Wichte γ</th></tr></thead><tbody>` +
-                d.schichten.map(s => `<tr><td>${s.name}</td>${holz ? `<td>${lagen[s.lage]}</td>` : ''}<td class="zahl">${zw(s.d, 2)} cm</td><td class="zahl">${zw(s.gamma, 1)} kN/m³</td></tr>`).join('') +
+            const mitGamma = wichtenAngeben();
+            return `<table class="pa-table"><thead><tr><th>Schicht (von oben nach unten)</th>${holz ? '<th>Lage zu den Balken</th>' : ''}<th class="zahl">Dicke</th>${mitGamma ? '<th class="zahl">Wichte γ</th>' : ''}</tr></thead><tbody>` +
+                d.schichten.map(s => `<tr><td>${s.name}</td>${holz ? `<td>${lagen[s.lage]}</td>` : ''}<td class="zahl">${zw(s.d, 2)} cm</td>${mitGamma ? `<td class="zahl">${zw(s.gamma, 1)} kN/m³</td>` : ''}</tr>`).join('') +
                 '</tbody></table>';
+        }
+
+        // Wichten wie im Tabellenbuch: alle Baustoffe mit Wichte aus LAST_BAUSTOFFE (statik-core.js), ohne Gründach
+        // und eigenen Baustoff, nach Gruppen. Mit diesen Werten rechnet auch die Lösung.
+        function wichtenTabelle() {
+            const liste = LAST_BAUSTOFFE.filter(b => b.gamma !== undefined && b.id !== 'eigen' && b.gruppe !== 'Gründach und Flachdach');
+            let gruppe = '';
+            const zeilen = liste.map(b => {
+                const kopf = b.gruppe !== gruppe ? `<tr><th colspan="2">${b.gruppe}</th></tr>` : '';
+                gruppe = b.gruppe;
+                return `${kopf}<tr><td>${b.name}</td><td class="zahl">${zw(b.gamma, 1)} kN/m³</td></tr>`;
+            }).join('');
+            return `<table class="pa-table mb-1"><thead><tr><th>Baustoff</th><th class="zahl">Wichte γ</th></tr></thead><tbody>${zeilen}</tbody></table>` +
+                '<p class="text-xs text-slate-500 mb-3">Richtwerte nach DIN EN 1991-1-1, Anhang A, bzw. Bautabellen; Fertigparkett, XPS, Kalkgipsputz und Kunststoffboden wie in der Abschlussprüfung 2026. ' +
+                'Die Lösung rechnet mit diesen Werten – steht in deinem Tabellenbuch ein anderer Wert, weicht dein Ergebnis etwas ab.</p>';
         }
 
         function tabellenHilfe() {
             const zeilen = NUTZLASTEN.filter(n => !n.dach).map(n => `<tr><td>${n.kat}</td><td>${n.name}</td><td class="zahl">${zw(n.qk, 1)} kN/m²</td></tr>`).join('');
             const wand = TRENNWANDZUSCHLAEGE.filter(t => t.wert > 0).map(t => `<tr><td colspan="2">${t.name}</td><td class="zahl">${zw(t.wert, 1)} kN/m²</td></tr>`).join('');
-            return `<table class="pa-table"><thead><tr><th>Kat.</th><th>Nutzung</th><th class="zahl">q<sub>k</sub></th></tr></thead><tbody>${zeilen}` +
+            return wichtenTabelle() + `<table class="pa-table"><thead><tr><th>Kat.</th><th>Nutzung</th><th class="zahl">q<sub>k</sub></th></tr></thead><tbody>${zeilen}` +
                 `<tr><th colspan="3">Zuschlag für leichte Trennwände (zählt zur Nutzlast)</th></tr>${wand}</tbody></table>` +
                 '<p class="text-xs text-slate-500 mt-1">Auszug aus DIN EN 1991-1-1/NA, Tabelle 6.1DE und 6.3.1.2(8) – bitte mit dem Tabellenbuch aus dem Unterricht vergleichen.</p>';
         }
@@ -527,9 +554,8 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         }
 
         // ================= Darstellung =================
-        function zeigeAufgabe() {
-            const a = aufgabe;
-            document.getElementById('codeAnzeige').textContent = a.code;
+        // Aufgabentext, Detail und Schichttabelle; auch beim Umschalten der Wichten (Eingaben bleiben stehen)
+        function angabenZeigen(a) {
             const kopf = `<p class="font-bold text-slate-800 mb-1">${TEIL_NAMEN[a.teil]}${istDecke(a) || a.stuetzweite ? ` – ${a.art === 'holz' ? 'Holzbalkendecke' : 'Stahlbetondecke'}` : ''}</p>`;
             let text = '';
             if (istDecke(a)) text += `<p>${deckenBeschreibung(a)}</p>`;
@@ -548,11 +574,18 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 document.getElementById('detail').setAttribute('aria-label', 'Detail des Deckenaufbaus im Schnitt, von oben nach unten: ' +
                     d.schichten.map(s => `${s.name} ${zw(s.d, 2)} cm${a.art === 'holz' ? lagen[s.lage] : ''}`).join(', ') +
                     (a.art === 'holz' ? `; Holzbalken b/h = ${zw(d.balken.b, 1)}/${zw(d.balken.h, 1)} cm im Achsabstand e = ${zw(d.balken.e, 1)} cm` : ''));
-                document.getElementById('detailText').textContent = 'Skizze nicht maßstäblich, dünne Schichten vergrößert dargestellt. Die Wichten γ stehen in der Tabelle.';
+                document.getElementById('detailText').textContent = 'Skizze nicht maßstäblich, dünne Schichten vergrößert dargestellt. ' +
+                    (wichtenAngeben() ? 'Die Wichten γ stehen in der Tabelle.' : 'Die Wichten γ selbst nachschlagen – im Tabellenbuch oder unten unter „📖 Tabellen“.');
                 detail.setze((ctx, W, H) => zeichneDetail(ctx, W, H, a));
             }
             document.getElementById('aufgabeDaten').innerHTML = istDecke(a) ? aufbauTabelle(a) : '';
             document.getElementById('tabellenHilfe').classList.toggle('hidden', !istDecke(a));
+        }
+
+        function zeigeAufgabe() {
+            const a = aufgabe;
+            document.getElementById('codeAnzeige').textContent = a.code;
+            angabenZeigen(a);
             document.getElementById('tabellenInhalt').innerHTML = tabellenHilfe();
 
             const mitSkizze = !!(a.stuetzweite || a.system);
@@ -643,7 +676,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         // ================= Prüfen und Protokoll =================
         function kurzbeschreibung(a) {
             const teileText = [`${TEIL_NAMEN[a.teil]}, Code ${a.code}`];
-            if (istDecke(a)) teileText.push(`${deckenName(a)}, Nutzung ${a.decke.nutzung.kat}`);
+            if (istDecke(a)) teileText.push(`${deckenName(a)}, Nutzung ${a.decke.nutzung.kat}${wichtenAngeben() ? '' : ', Wichten selbst nachgeschlagen'}`);
             if (a.stuetzweite) teileText.push(`l_n = ${f2(a.stuetzweite.ln)} m, t = ${cm(a.stuetzweite.t1)}/${cm(a.stuetzweite.t2)} cm (${a.regel === 'faktor' ? '1,05 · l_n' : 'a = t/2'})`);
             if (a.system && a.teil !== 'komplett') teileText.push(`Träger L = ${f2(a.system.L)} m (${a.system.typ})`);
             return teileText.join('; ');
@@ -676,6 +709,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                         if (pruefeWert(wert, sw.ln + sw.t1 + sw.t2)) hinweise.push(`${N.leff}: Die ganze Auflagertiefe t zählt nicht – nur die Hälfte (Mitte des Auflagers).`);
                     }
                     if (f.id === 'gk' && aufgabe.decke && pruefeWert(wert / 100, f.soll)) hinweise.push(`${N.gk}: etwa 100-mal zu groß – Dicken in Metern einsetzen.`);
+                    else if (f.id === 'gk' && aufgabe.decke && !wichtenAngeben() && Math.abs(wert - f.soll) <= Math.max(0.1 * f.soll, 0.15)) hinweise.push(`${N.gk}: knapp daneben – vergleiche deine Wichten mit der Tabelle unter „📖 Tabellen“; damit rechnet die Lösung.`);
                     if (['MA', 'MB', 'MF'].indexOf(f.id) >= 0 && pruefeWert(-wert, f.soll)) hinweise.push(`${f.name}: Betrag stimmt, aber das Vorzeichen nicht (Stützmoment am Kragarm negativ, Feldmoment positiv).`);
                     if (f.id === 'A' && aufgabe.loesung.B !== undefined && Math.abs(aufgabe.loesung.A - aufgabe.loesung.B) > 0.1 && pruefeWert(wert, aufgabe.loesung.B)) hinweise.push(`${N.A} und ${N.B} vertauscht? Beim ΣM um B entsteht A.`);
                     if (f.id === 'qk' && aufgabe.decke && aufgabe.decke.trennwand.wert > 0 && pruefeWert(wert, aufgabe.decke.nutzung.qk)) hinweise.push(`${N.qk}: Der Trennwandzuschlag gehört zur Nutzlast.`);
@@ -1188,6 +1222,9 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             document.getElementById('deckenart').disabled = ['komplett', 'lastannahme', 'leff'].indexOf(t) < 0;
             document.getElementById('wahlRegel').classList.toggle('opacity-40', ['komplett', 'leff'].indexOf(t) < 0);
             document.getElementById('regel').disabled = ['komplett', 'leff'].indexOf(t) < 0;
+            document.getElementById('wichten').value = einstellungen.wichten;
+            document.getElementById('wahlWichten').classList.toggle('opacity-40', ['komplett', 'lastannahme'].indexOf(t) < 0);
+            document.getElementById('wichten').disabled = ['komplett', 'lastannahme'].indexOf(t) < 0;
         }
 
         document.getElementById('teilAuswahl').addEventListener('click', e => {
@@ -1199,6 +1236,11 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         });
         document.getElementById('deckenart').addEventListener('change', e => { einstellungen.deckenart = e.target.value; neueAufgabe(); });
         document.getElementById('regel').addEventListener('change', e => { einstellungen.regel = e.target.value; neueAufgabe(); });
+        document.getElementById('wichten').addEventListener('change', e => {
+            einstellungen.wichten = e.target.value === 'tabellenbuch' ? 'tabellenbuch' : 'angeben';
+            if (aufgabe) angabenZeigen(aufgabe);   // gleiche Aufgabe, nur die Angaben ändern sich
+            fortschritt.save();
+        });
         document.getElementById('btnNeu').addEventListener('click', () => neueAufgabe());
 
         function ladeCode(text, still) {
@@ -1211,7 +1253,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 }
                 return false;
             }
-            einstellungen = { teil: c.teil, deckenart: c.deckenart, regel: c.regel };
+            einstellungen = { teil: c.teil, deckenart: c.deckenart, regel: c.regel, wichten: einstellungen.wichten };
             einstellungenAnzeigen();
             neueAufgabe(c.seed);
             hinweis.textContent = `Aufgabe ${aufgabe.code} geladen: ${TEIL_NAMEN[c.teil]}.`;
@@ -1235,6 +1277,11 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 if (!data) return;
                 sessionLog8 = Array.isArray(data.sessionLog8) ? data.sessionLog8 : [];
                 protokollAnzeigen();
+                if (data.einstellungen && data.einstellungen.wichten === 'tabellenbuch') {
+                    einstellungen.wichten = 'tabellenbuch';
+                    einstellungenAnzeigen();
+                    if (aufgabe) angabenZeigen(aufgabe);
+                }
                 if (data.code && ladeCode(data.code, true)) {
                     document.getElementById('codeHinweis').textContent = 'Gespeicherte Aufgabe wiederhergestellt.';
                     Object.keys(data.eingaben || {}).forEach(id => {
