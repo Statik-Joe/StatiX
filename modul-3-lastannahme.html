@@ -356,8 +356,8 @@
         </section>
     </div>
 
-    <script src="labor.js?v=aeeafdd49e"></script>
-    <script src="version.js?v=4.0"></script>
+    <script src="labor.js?v=bdef31ccdf"></script>
+    <script src="version.js?v=4.1"></script>
     <script src="statik-core.js?v=d664e024b4"></script>
     <script>
         const baustoff = id => LAST_BAUSTOFFE.find(b => b.id === id) || LAST_BAUSTOFFE[LAST_BAUSTOFFE.length - 1];
@@ -501,17 +501,7 @@
         }
 
         // ================= Zeichnen: Deckenschnitt =================
-        const FARBEN = {
-            stahlbeton: '#94a3b8', nadelholz: '#d9a35b', bsh: '#d9a35b', zementestrich: '#cbd5e1', calciumsulfatestrich: '#e2e8f0',
-            gussasphalt: '#64748b', fliesen: '#fca5a5', parkett: '#b7793f', osb: '#e0b46c', mineralwolle: '#fde68a', eps: '#e0f2fe',
-            holzfaser: '#d6c29a', sandkies: '#e7d3a7', kalkzementputz: '#f1f5f9', gipskarton: '#f8fafc', eigen: '#ddd6fe',
-            'vegetation-extensiv': '#86efac', 'vegetation-rasen': '#4ade80', 'vegetation-straeucher': '#22c55e',
-            'substrat-extensiv': '#a16207', 'substrat-intensiv': '#854d0e', filtervlies: '#f5f5f4', 'drainage-kies': '#d6d3d1',
-            'drainage-blaehschiefer': '#a8a29e', 'drainage-element': '#475569', schutzvlies: '#e7e5e4',
-            'abdichtung-bitumen': '#1f2937', dampfsperre: '#6b7280', stahl: '#64748b', kunststoffboden: '#93c5fd',
-            siebdruckplatte: '#92400e', xps: '#bae6fd', kalkgipsputz: '#f8fafc'
-        };
-
+        // Farbe und Schraffur der Schichten: schichtFlaeche() und SCHICHT_FARBEN aus labor.js
         function pfeilReihe(ctx, x0, x1, yOben, yUnten, farbe) {
             ctx.save();
             ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = 1.5;
@@ -522,58 +512,6 @@
                 ctx.beginPath(); ctx.moveTo(x, yOben); ctx.lineTo(x, yUnten - 3); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(x, yUnten); ctx.lineTo(x - 3.5, yUnten - 7); ctx.lineTo(x + 3.5, yUnten - 7); ctx.fill();
             }
-            ctx.restore();
-        }
-
-        function schichtFlaeche(ctx, id, x, y, w, h) {
-            ctx.save();
-            ctx.fillStyle = FARBEN[id] || '#e2e8f0';
-            ctx.fillRect(x, y, w, h);
-            ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-            ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
-            ctx.fillStyle = 'rgba(51, 65, 85, 0.35)';
-            ctx.lineWidth = 1;
-            if (id === 'stahlbeton') {            // Punkte und Dreiecke (Beton)
-                for (let px = x + 6; px < x + w; px += 14) for (let py = y + 5; py < y + h; py += 11) {
-                    ctx.beginPath(); ctx.arc(px + ((py / 11) % 2) * 5, py, 1.2, 0, Math.PI * 2); ctx.fill();
-                }
-            } else if (id === 'mineralwolle' || id === 'holzfaser') {   // Wellenlinie (Dämmung)
-                ctx.beginPath();
-                for (let px = x; px <= x + w; px += 2) ctx.lineTo(px, y + h / 2 + Math.sin((px - x) / 4) * Math.min(h / 2 - 1, 5));
-                ctx.stroke();
-            } else if (id.startsWith('vegetation')) {            // Halme
-                ctx.strokeStyle = 'rgba(21, 128, 61, 0.7)';
-                for (let px = x + 3; px < x + w; px += 6) {
-                    ctx.beginPath(); ctx.moveTo(px, y + h); ctx.lineTo(px + ((px / 6) % 2 ? 2 : -2), y + 1); ctx.stroke();
-                }
-            } else if (id.startsWith('substrat')) {               // Krümel
-                ctx.fillStyle = 'rgba(254, 243, 199, 0.55)';
-                for (let px = x + 4; px < x + w; px += 9) for (let py = y + 4; py < y + h; py += 7) {
-                    ctx.beginPath(); ctx.arc(px + (py % 3), py, 1.4, 0, Math.PI * 2); ctx.fill();
-                }
-            } else if (id === 'drainage-kies' || id === 'drainage-blaehschiefer') {
-                ctx.strokeStyle = 'rgba(68, 64, 60, 0.6)';
-                for (let px = x + 5; px < x + w; px += 10) for (let py = y + 5; py < y + h; py += 8) {
-                    ctx.beginPath(); ctx.arc(px + (py % 2) * 4, py, 3, 0, Math.PI * 2); ctx.stroke();
-                }
-            } else if (id === 'drainage-element') {               // Noppen
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-                for (let px = x + 4; px < x + w; px += 10) ctx.fillRect(px, y + 1, 5, Math.max(1, h - 2));
-            } else if (id === 'sandkies') {
-                for (let px = x + 3; px < x + w; px += 7) for (let py = y + 3; py < y + h; py += 6) {
-                    ctx.beginPath(); ctx.arc(px + (py % 2) * 3, py, 0.9, 0, Math.PI * 2); ctx.fill();
-                }
-            } else if (['nadelholz', 'bsh', 'parkett', 'osb'].includes(id)) {   // Holzmaserung
-                for (let py = y + 3; py < y + h; py += 4) {
-                    ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py + 1); ctx.stroke();
-                }
-            } else if (id === 'zementestrich' || id === 'calciumsulfatestrich') {
-                for (let px = x + 4; px < x + w; px += 9) { ctx.beginPath(); ctx.arc(px, y + h / 2, 0.8, 0, Math.PI * 2); ctx.fill(); }
-            }
-            ctx.restore();
-            ctx.save();
-            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1;
-            ctx.strokeRect(x, y, w, h);
             ctx.restore();
         }
 
