@@ -42,6 +42,11 @@
         .pa-teil[aria-pressed="true"] .pa-teil-titel { color: var(--mod-800); }
         .pa-loesung { border-left: 4px solid var(--mod-500); }
         .pa-figur canvas { background: #ffffff; }
+        /* Grundriss und Schnitt: auf dem Handy mindestens 600 px breit (waagerecht verschiebbar), sonst sind Wände und Maße zu klein */
+        .pa-plan canvas { min-width: 600px; }
+        .pa-plan:fullscreen canvas { min-width: 0; }
+        .pa-plan:-webkit-full-screen canvas { min-width: 0; }
+        .pa-wahl { width: 100%; max-width: 22rem; }
     </style>
 </head>
 <body data-modul="8" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
@@ -70,7 +75,7 @@
             <div id="teilAuswahl" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" role="group" aria-label="Teil der Prüfungsaufgabe">
                 <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="komplett" aria-pressed="true">
                     <span class="pa-teil-titel block font-bold text-slate-800">📋 Komplette Aufgabe</span>
-                    <span class="block text-xs text-slate-500">Lastannahme → Bemessungswerte → l<sub>eff</sub> → Auflagerkräfte → Schnittgrößen → Verläufe</span>
+                    <span class="block text-xs text-slate-500">Lastannahme → Bemessungswerte → Tragsystem und l<sub>eff</sub> aus Grundriss und Schnitt → Auflagerkräfte → Schnittgrößen → Verläufe</span>
                 </button>
                 <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="lastannahme" aria-pressed="false">
                     <span class="pa-teil-titel block font-bold text-slate-800">🧱 Nur Lastannahme</span>
@@ -91,6 +96,10 @@
                 <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="verlauf" aria-pressed="false">
                     <span class="pa-teil-titel block font-bold text-slate-800">📈 V- und M-Verlauf skizzieren</span>
                     <span class="block text-xs text-slate-500">Auf Papier skizzieren, dann mit der Lösung vergleichen</span>
+                </button>
+                <button type="button" class="pa-teil text-left bg-white border-2 border-slate-200 rounded-xl px-3 py-2.5 hover:border-fuchsia-300 transition-colors" data-teil="grundriss" aria-pressed="false">
+                    <span class="pa-teil-titel block font-bold text-slate-800">🏠 Tragsystem aus Grundriss und Schnitt</span>
+                    <span class="block text-xs text-slate-500">Einfeldträger oder Kragarm erkennen, l<sub>eff</sub> und l<sub>K</sub> aus Wanddicken und Balkonüberstand</span>
                 </button>
             </div>
 
@@ -138,6 +147,13 @@
             <h2 id="titelAufgabe" class="font-extrabold text-slate-800 text-lg mb-3">2. Aufgabe</h2>
             <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
                 <div id="aufgabeText" class="text-sm text-slate-700 leading-relaxed"></div>
+                <figure id="planFigur" class="pa-figur hidden">
+                    <p class="text-sm font-bold text-slate-700 mb-1">Grundriss und Schnitt A–A (Ausschnitt)</p>
+                    <div class="pa-plan overflow-x-auto">
+                        <canvas id="plan" width="900" height="640" data-responsive="1" role="img" aria-label="Grundriss und Schnitt A–A"></canvas>
+                    </div>
+                    <figcaption id="planText" class="text-xs text-slate-500 mt-1"></figcaption>
+                </figure>
                 <figure id="detailFigur" class="pa-figur hidden">
                     <p class="text-sm font-bold text-slate-700 mb-1">Detail: Deckenaufbau (Schnitt)</p>
                     <canvas id="detail" width="900" height="240" data-responsive="1" role="img" aria-label="Detail des Deckenaufbaus im Schnitt: Schichten von oben nach unten mit Baustoff und Dicke"></canvas>
@@ -179,13 +195,14 @@
     </div>
 
     <script src="labor.js?v=bdef31ccdf"></script>
-    <script src="version.js?v=4.1"></script>
-    <script src="statik-core.js?v=d664e024b4"></script>
+    <script src="version.js?v=4.2"></script>
+    <script src="statik-core.js?v=787314c112"></script>
     <script>
         // ================= Einstellungen und Zustand =================
         const TEIL_NAMEN = {
             komplett: 'Komplette Aufgabe', lastannahme: 'Lastannahme', leff: 'Wirksame Stützweite',
-            auflager: 'Auflagerkräfte', schnittgroessen: 'Schnittgrößen', verlauf: 'V- und M-Verlauf skizzieren'
+            auflager: 'Auflagerkräfte', schnittgroessen: 'Schnittgrößen', verlauf: 'V- und M-Verlauf skizzieren',
+            grundriss: 'Tragsystem aus Grundriss und Schnitt'
         };
         // wichten: 'angeben' (γ in der Schichttabelle) oder 'tabellenbuch' (selbst nachschlagen wie in der Prüfung);
         // ändert nur die Anzeige, nicht die Aufgabe – deshalb nicht im Aufgabencode
@@ -207,8 +224,14 @@
         const N = {
             gk: sub('g', 'k'), qk: sub('q', 'k'), gd: sub('g', 'd'), qd: sub('q', 'd'), Ed: sub('E', 'd'),
             leff: sub('l', 'eff'), ln: sub('l', 'n'), A: sub('A', 'Ed,V'), B: sub('B', 'Ed,V'), V: sub('V', 'Ed'),
-            M: sub('M', 'Ed'), MF: sub('M', 'Ed,F'), MA: sub('M', 'Ed,A'), MB: sub('M', 'Ed,B')
+            M: sub('M', 'Ed'), MF: sub('M', 'Ed,F'), MA: sub('M', 'Ed,A'), MB: sub('M', 'Ed,B'),
+            qkB: sub('q', 'k,Balkon'), qdB: sub('q', 'd,Balkon'), EdB: sub('E', 'd,Balkon'),
+            lK: sub('l', 'K'), lKl: sub('l', 'K,links'), lKr: sub('l', 'K,rechts')
         };
+        // Streckenlast eines Trägers: auf dem Balkon (Kragarm) E_d,Balkon, sonst E_d
+        const udlName = u => (u && u.art === 'balkon' ? N.EdB : N.Ed);
+        const udlCanvas = u => (u && u.art === 'balkon' ? 'E_{d,Balkon}' : 'E_{d}');
+        const systemName = id => { const t = TRAGSYSTEME.find(s => s.id === id); return t ? t.name : ''; };
 
         // ================= Aufgabe beschreiben =================
         const istDecke = a => !!a.decke;
@@ -256,6 +279,21 @@
             }
             return `Eine Stahlbetondecke mit dem unten angegebenen Aufbau liegt auf einem Stahlbeton-Unterzug b/h = ${d.unterzug.b}/${d.unterzug.h} cm. ` +
                 `Einzugsbreite des Unterzugs: ${f2(d.breite)} m (Eigengewicht des Unterzugs nicht berücksichtigen). ${nutzung}${nachschlagen}`;
+        }
+
+        // Text zu Grundriss und Schnitt A–A (komplette Aufgabe und Teil „Tragsystem aus Grundriss und Schnitt“)
+        function planBeschreibung(a) {
+            const holz = a.art === 'holz';
+            if (a.teil === 'grundriss') {
+                const b = a.bauteil;
+                return 'Grundriss und Schnitt A–A zeigen einen Ausschnitt aus einem Wohnhaus mit der Decke über dem Erdgeschoss. ' +
+                    (holz ? `Pos. 1 sind die Holzbalken (Nadelholz C24, b/h = ${b.b}/${b.h} cm, Achsabstand e = ${zw(b.e, 1)} cm).`
+                        : `Pos. 1 ist ein Stahlbeton-Unterzug b/h = ${b.b}/${b.h} cm unter der Stahlbetondecke.`) +
+                    ' Im Grundriss ist Pos. 1 gestrichelt dargestellt, weil es über der Schnittebene liegt.';
+            }
+            let text = holz ? 'Wo die Balken (Pos. 1) aufliegen, zeigen Grundriss und Schnitt A–A.' : 'Wo der Unterzug (Pos. 1) aufliegt, zeigen Grundriss und Schnitt A–A.';
+            if (a.balkon) text += ' Zum Geschoss gehört ein Balkon (Nutzung: Balkon); vereinfacht hat er denselben Aufbau wie die Decke.';
+            return text;
         }
 
         function aufbauTabelle(a) {
@@ -321,23 +359,32 @@
             const decke = istDecke(a);
             const traegerName = a.art === 'holz' ? 'einen Balken' : 'den Unterzug';
             const traegerGenitiv = a.art === 'holz' ? 'des Balkens' : 'des Unterzugs';
+            const balkon = !!a.balkon;
             if (decke) {
+                const felderLast = [feld('gk', N.gk, 'kN/m²', L.gk), feld('qk', N.qk, 'kN/m²', L.qk)];
+                if (balkon) felderLast.push(feld('qkBalkon', N.qkB, 'kN/m²', L.qkBalkon));
                 liste.push({
                     titel: 'Lastannahme',
-                    frage: `Ermitteln Sie die charakteristischen Flächenlasten ${N.gk} (Eigengewicht${a.art === 'holz' ? ' einschließlich der Balken' : ''}) und ${N.qk} (Nutzlast einschließlich Trennwandzuschlag).`,
+                    frage: `Ermitteln Sie die charakteristischen Flächenlasten ${N.gk} (Eigengewicht${a.art === 'holz' ? ' einschließlich der Balken' : ''}) und ${N.qk} (Nutzlast einschließlich Trennwandzuschlag)` +
+                        (balkon ? ` sowie die Nutzlast ${N.qkB} auf dem Balkon.` : '.'),
                     operatoren: ['ermitteln'],
-                    felder: [feld('gk', N.gk, 'kN/m²', L.gk), feld('qk', N.qk, 'kN/m²', L.qk)],
+                    felder: felderLast,
                     loesung: () => loesungLastannahme(a)
                 });
+                const felderBem = [feld('gd', N.gd, 'kN/m', L.gd), feld('qd', N.qd, 'kN/m', L.qd), feld('Ed', N.Ed, 'kN/m', L.gd + L.qd)];
+                if (balkon) felderBem.push(feld('qdBalkon', N.qdB, 'kN/m', L.qdBalkon), feld('EdBalkon', N.EdB, 'kN/m', L.EdBalkon));
                 liste.push({
                     titel: 'Bemessungswerte',
-                    frage: `Berechnen Sie die Bemessungswerte ${N.gd} und ${N.qd} als Streckenlast auf ${traegerName} sowie die Bemessungslast ${N.Ed} = ${N.gd} + ${N.qd} (γ<sub>G</sub> = 1,35; γ<sub>Q</sub> = 1,5).`,
+                    frage: `Berechnen Sie die Bemessungswerte ${N.gd} und ${N.qd} als Streckenlast auf ${traegerName} sowie die Bemessungslast ${N.Ed} = ${N.gd} + ${N.qd} (γ<sub>G</sub> = 1,35; γ<sub>Q</sub> = 1,5)` +
+                        (balkon ? `, für den Balkon ${N.qdB} und ${N.EdB} = ${N.gd} + ${N.qdB}.` : '.'),
                     operatoren: ['berechnen'],
-                    felder: [feld('gd', N.gd, 'kN/m', L.gd), feld('qd', N.qd, 'kN/m', L.qd), feld('Ed', N.Ed, 'kN/m', L.gd + L.qd)],
+                    felder: felderBem,
                     loesung: () => loesungBemessung(a)
                 });
             }
-            if (a.stuetzweite) {
+            if (a.tragsituation) {
+                teileTragsystem(a, liste);
+            } else if (a.stuetzweite) {
                 liste.push({
                     titel: 'Wirksame Stützweite',
                     frage: `Bestimmen Sie die wirksame Stützweite ${N.leff}${a.teil === 'komplett' ? ` ${traegerGenitiv}` : ''}.`,
@@ -347,27 +394,34 @@
                 });
             }
             if (a.teil === 'komplett') {
+                const einfeld = L.system === 'einfeld';
                 liste.push({
                     titel: 'Auflagerkräfte',
                     frage: `Machen Sie ${a.art === 'holz' ? 'den Balken' : 'den Unterzug'} frei und berechnen Sie die Auflagerkräfte ${N.A} und ${N.B}.`,
                     operatoren: ['freimachen', 'berechnen'],
                     felder: [feld('A', N.A, 'kN', L.A), feld('B', N.B, 'kN', L.B)],
-                    loesung: () => loesungAuflagerSymmetrisch(a),
+                    loesung: () => (einfeld ? loesungAuflagerSymmetrisch(a) : loesungAuflager(a)),
                     zeichnung: 'frei'
                 });
-                liste.push({
-                    titel: 'Schnittgrößen',
-                    frage: `Ermitteln Sie die maximale Querkraft ${N.V} und das maximale Biegemoment ${N.M}.`,
-                    operatoren: ['ermitteln'],
-                    felder: [feld('V', N.V, 'kN', L.V), feld('M', N.M, 'kNm', L.MF)],
-                    loesung: () => loesungSchnittSymmetrisch(a)
-                });
+                if (einfeld) {
+                    liste.push({
+                        titel: 'Schnittgrößen',
+                        frage: `Ermitteln Sie die maximale Querkraft ${N.V} und das maximale Biegemoment ${N.M}.`,
+                        operatoren: ['ermitteln'],
+                        felder: [feld('V', N.V, 'kN', L.V), feld('M', N.M, 'kNm', L.MF)],
+                        loesung: () => loesungSchnittSymmetrisch(a)
+                    });
+                } else {
+                    liste.push(schnittTeil(a, false));
+                }
                 liste.push({
                     titel: 'Querkraft- und Momentenverlauf',
                     frage: 'Stellen Sie den Querkraft- und Momentenverlauf zeichnerisch maßstäblich dar. Tragen Sie die Werte an den markanten Stellen ein.',
                     operatoren: ['zeichnen'],
                     felder: [],
-                    loesung: () => '<p>Vergleiche deine Zeichnung mit der Lösung: Unter einer Gleichlast verläuft V als schräge Gerade und M als Parabel; M ist dort am größten, wo V = 0 ist. „Maßstäblich“ heißt: Längen und Werte in einem gewählten Maßstab, zum Beispiel 1 cm ≙ 1 m und eine runde Zahl von kN bzw. kNm je cm.</p>',
+                    loesung: () => '<p>Vergleiche deine Zeichnung mit der Lösung: Unter einer Gleichlast verläuft V als schräge Gerade und M als Parabel; im Feld ist M dort am größten, wo V = 0 ist.' +
+                        (einfeld ? '' : ' Am Kragarm ist M negativ (Zug oben); am Auflager springt V um die Auflagerkraft.') +
+                        ' „Maßstäblich“ heißt: Längen und Werte in einem gewählten Maßstab, zum Beispiel 1 cm ≙ 1 m und eine runde Zahl von kN bzw. kNm je cm.</p>',
                     zeichnung: 'verlauf'
                 });
             }
@@ -381,21 +435,7 @@
                     zeichnung: 'frei'
                 });
             }
-            if (a.teil === 'schnittgroessen') {
-                const felder = [feld('V', N.V, 'kN', L.V), feld('x0', 'x₀', 'm', L.x0), feld('MF', N.MF, 'kNm', L.MF)];
-                if (L.MA !== undefined) felder.push(feld('MA', N.MA, 'kNm', L.MA));
-                if (L.MB !== undefined) felder.push(feld('MB', N.MB, 'kNm', L.MB));
-                const kragarm = L.MA !== undefined || L.MB !== undefined;
-                liste.push({
-                    titel: 'Schnittgrößen',
-                    frage: `Ermitteln Sie den Betrag der maximalen Querkraft ${N.V}, die Stelle x₀ mit V = 0 (von A aus) und das maximale Feldmoment ${N.MF}` +
-                        (kragarm ? ` sowie das Stützmoment ${L.MA !== undefined ? N.MA : N.MB} mit Vorzeichen.` : '.'),
-                    operatoren: ['ermitteln'],
-                    felder,
-                    loesung: () => loesungSchnitt(a),
-                    zeichnung: 'verlauf'
-                });
-            }
+            if (a.teil === 'schnittgroessen') liste.push(schnittTeil(a, true));
             if (a.teil === 'verlauf') {
                 liste.push({
                     titel: 'Querkraft- und Momentenverlauf',
@@ -408,6 +448,48 @@
                 });
             }
             return liste;
+        }
+
+        // Schnittgrößen allgemein (Kragarm, Einzellasten): |V|max, x₀, Feldmoment und Stützmomente
+        function schnittTeil(a, mitZeichnung) {
+            const L = a.loesung;
+            const felder = [feld('V', N.V, 'kN', L.V), feld('x0', 'x₀', 'm', L.x0), feld('MF', N.MF, 'kNm', L.MF)];
+            if (L.MA !== undefined) felder.push(feld('MA', N.MA, 'kNm', L.MA));
+            if (L.MB !== undefined) felder.push(feld('MB', N.MB, 'kNm', L.MB));
+            const stuetz = [L.MA !== undefined ? N.MA : '', L.MB !== undefined ? N.MB : ''].filter(Boolean);
+            const teil = {
+                titel: 'Schnittgrößen',
+                frage: `Ermitteln Sie den Betrag der maximalen Querkraft ${N.V}, die Stelle x₀ mit V = 0 (von A aus) und das maximale Feldmoment ${N.MF}` +
+                    (stuetz.length === 2 ? ` sowie die Stützmomente ${stuetz[0]} und ${stuetz[1]} mit Vorzeichen.`
+                        : stuetz.length ? ` sowie das Stützmoment ${stuetz[0]} mit Vorzeichen.` : '.'),
+                operatoren: ['ermitteln'],
+                felder,
+                loesung: () => loesungSchnitt(a)
+            };
+            if (mitZeichnung) teil.zeichnung = 'verlauf';
+            return teil;
+        }
+
+        // Tragsystem und Stützweiten aus Grundriss und Schnitt A–A. Die Kragarmlängen werden immer abgefragt
+        // (ohne Kragarm 0), damit die Eingabefelder das Tragsystem nicht verraten.
+        function teileTragsystem(a, liste) {
+            const L = a.loesung;
+            const pos = a.art === 'holz' ? 'die Holzbalken (Pos. 1)' : 'den Unterzug (Pos. 1)';
+            liste.push({
+                titel: 'Statisches System',
+                frage: `Ermitteln Sie aus dem Grundriss und dem Schnitt A–A das statische System für ${pos} und skizzieren Sie es mit dem Festlager A (links) und dem Loslager B.`,
+                operatoren: ['ermitteln', 'skizzieren'],
+                felder: [{ id: 'system', name: 'Tragsystem', typ: 'wahl', soll: L.system, optionen: TRAGSYSTEME }],
+                loesung: () => loesungTragsystem(a),
+                zeichnung: 'system'
+            });
+            liste.push({
+                titel: 'Stützweiten',
+                frage: `Bestimmen Sie die wirksame Stützweite ${N.leff} und die Kragarmlängen ${N.lK}, gemessen ab Auflagermitte (ohne Kragarm 0 eintragen).`,
+                operatoren: ['berechnen'],
+                felder: [feld('leff', N.leff, 'm', L.leff), feld('lKl', N.lKl, 'm', L.lKl || 0), feld('lKr', N.lKr, 'm', L.lKr || 0)],
+                loesung: () => loesungStuetzweite(a) + loesungKragarme(a)
+            });
         }
 
         // ================= Lösungswege =================
@@ -432,7 +514,9 @@
             return `<div class="overflow-x-auto"><table class="pa-table"><thead><tr><th>Schicht</th><th>Rechnung d · γ</th><th class="zahl">g in kN/m²</th></tr></thead><tbody>${zeilen.join('')}</tbody></table></div>` +
                 gefach +
                 zeile(`Nutzlast Kategorie ${d.nutzung.kat}: ${zw(d.nutzung.qk, 1)} kN/m²${wand}`) +
-                ergebnis(`${N.gk} = ${f2(r.gk)} kN/m² &nbsp;|&nbsp; ${N.qk} = ${zw(d.nutzung.qk, 1)}${d.trennwand.wert > 0 ? ' + ' + zw(d.trennwand.wert, 1) : ''} = ${f2(r.qk)} kN/m²`);
+                ergebnis(`${N.gk} = ${f2(r.gk)} kN/m² &nbsp;|&nbsp; ${N.qk} = ${zw(d.nutzung.qk, 1)}${d.trennwand.wert > 0 ? ' + ' + zw(d.trennwand.wert, 1) : ''} = ${f2(r.qk)} kN/m²`) +
+                (a.balkon ? zeile(`Balkon: Nutzlast Kategorie ${a.balkon.nutzung.kat} (${a.balkon.nutzung.name}), ohne Trennwandzuschlag. Das Eigengewicht ist vereinfacht dasselbe wie bei der Decke.`) +
+                    ergebnis(`${N.qkB} = ${f2(a.balkon.qk)} kN/m²`) : '');
         }
 
         function loesungBemessung(a) {
@@ -443,21 +527,74 @@
                 zeile(`charakteristisch: ${N.gk} · ${holz ? 'e' : 'b'} = ${zw(r.gk)} · ${zw(e, 4)} = ${zw(r.gStrecke)} kN/m &nbsp;|&nbsp; ${N.qk} · ${holz ? 'e' : 'b'} = ${zw(r.qk)} · ${zw(e, 4)} = ${zw(r.qStrecke)} kN/m`) +
                 zeile(`${N.gd} = 1,35 · ${zw(r.gStrecke)} = ${zw(r.gdStrecke)} kN/m`) +
                 zeile(`${N.qd} = 1,5 · ${zw(r.qStrecke)} = ${zw(r.qdStrecke)} kN/m`) +
-                ergebnis(`${N.gd} = ${f2(r.gdStrecke)} kN/m &nbsp;|&nbsp; ${N.qd} = ${f2(r.qdStrecke)} kN/m &nbsp;|&nbsp; ${N.Ed} = ${zw(r.gdStrecke)} + ${zw(r.qdStrecke)} = ${f2(r.EdStrecke)} kN/m`);
+                ergebnis(`${N.gd} = ${f2(r.gdStrecke)} kN/m &nbsp;|&nbsp; ${N.qd} = ${f2(r.qdStrecke)} kN/m &nbsp;|&nbsp; ${N.Ed} = ${zw(r.gdStrecke)} + ${zw(r.qdStrecke)} = ${f2(r.EdStrecke)} kN/m`) +
+                (a.balkon ? zeile(`Balkon (gleiches ${N.gd}): ${N.qdB} = 1,5 · ${N.qkB} · ${holz ? 'e' : 'b'} = 1,5 · ${zw(a.balkon.qk, 1)} · ${zw(e, 4)} = ${zw(a.balkon.qd)} kN/m`) +
+                    ergebnis(`${N.qdB} = ${f2(a.balkon.qd)} kN/m &nbsp;|&nbsp; ${N.EdB} = ${N.gd} + ${N.qdB} = ${zw(r.gdStrecke)} + ${zw(a.balkon.qd)} = ${f2(a.balkon.Ed)} kN/m`) : '');
         }
 
         function loesungStuetzweite(a) {
-            const sw = a.stuetzweite;
+            const sw = a.stuetzweite, ts = a.tragsituation;
+            const ln = ts ? zw(sw.ln, 3) : f2(sw.ln);   // aus dem Grundriss genau, z. B. 4,135 m (4,13⁵)
+            const ablesen = ts ? zeile(`Aus dem Grundriss: lichte Weite zwischen den tragenden Wänden ${N.ln} = ${dinMass(sw.ln)} = ${ln} m, Wanddicken t₁ = ${cm(sw.t1)} cm (links) und t₂ = ${cm(sw.t2)} cm (rechts).`) : '';
+            if (ts && sw.regel !== 'faktor') {
+                const h = a.decke ? (a.art === 'holz' ? a.decke.balken.h : a.decke.unterzug.h) : a.bauteil.h;
+                const dick = Math.max(sw.t1, sw.t2) * 100 > h + 1e-9;
+                return ablesen + zeile('Die Auflagerkraft wirkt in Wandmitte: Auflageranteil a = t / 2 an jedem Ende.') +
+                    zeile(`${N.leff} = ${N.ln} + t₁ / 2 + t₂ / 2 = ${ln} + ${zw(sw.t1, 4)} / 2 + ${zw(sw.t2, 4)} / 2 = ${ln} + ${zw(sw.a1, 4)} + ${zw(sw.a2, 4)}`) +
+                    ergebnis(`${N.leff} = ${zw(sw.leff, 4)} m`) +
+                    (dick ? `<p class="text-xs text-slate-500">Hier zählt die ganze Wanddicke als Auflagertiefe, auch wenn die Wand dicker ist als der Balken hoch (h = ${zw(h, 1)} cm). DIN EN 1992-1-1, 5.3.2.2, begrenzt den Auflageranteil auf a = min(h / 2; t / 2).</p>` : '');
+            }
             if (sw.regel === 'faktor') {
-                return zeile(`Vereinfacht: ${N.leff} = 1,05 · ${N.ln}`) +
-                    ergebnis(`${N.leff} = 1,05 · ${f2(sw.ln)} = ${zw(sw.leff, 4)} m`) +
-                    '<p class="text-xs text-slate-500">Mit den Auflagertiefen wäre ' + `${N.leff} = ${f2(sw.ln)} + ${zw(sw.t1, 4)} / 2 + ${zw(sw.t2, 4)} / 2 = ${zw(sw.ln + sw.t1 / 2 + sw.t2 / 2, 4)} m.</p>`;
+                return ablesen + zeile(`Vereinfacht: ${N.leff} = 1,05 · ${N.ln}`) +
+                    ergebnis(`${N.leff} = 1,05 · ${ln} = ${zw(sw.leff, 4)} m`) +
+                    '<p class="text-xs text-slate-500">Mit den Auflagertiefen wäre ' + `${N.leff} = ${ln} + ${zw(sw.t1, 4)} / 2 + ${zw(sw.t2, 4)} / 2 = ${zw(sw.ln + sw.t1 / 2 + sw.t2 / 2, 4)} m.</p>`;
             }
             return zeile(`Die Auflagerkraft wirkt in der Mitte der Auflagertiefe: Auflageranteil a = t / 2 an jedem Ende.`) +
                 zeile(`${N.leff} = ${N.ln} + t₁ / 2 + t₂ / 2 = ${f2(sw.ln)} + ${zw(sw.t1, 4)} / 2 + ${zw(sw.t2, 4)} / 2 = ${f2(sw.ln)} + ${zw(sw.a1, 4)} + ${zw(sw.a2, 4)}`) +
                 ergebnis(`${N.leff} = ${zw(sw.leff, 4)} m`) +
                 '<p class="text-xs text-slate-500">Nach DIN EN 1992-1-1, 5.3.2.2, gilt a = min(h / 2; t / 2); hier ist t ≤ h, also a = t / 2. In manchen Musterlösungen steht vereinfacht ' +
                 `${N.leff} = 1,05 · ${N.ln} = ${zw(1.05 * sw.ln, 4)} m.</p>`;
+        }
+
+        // Kragarmlängen ab Auflagermitte: l_K = ü + t / 2 (ü aus dem Schnitt A–A, t aus dem Grundriss)
+        function loesungKragarme(a) {
+            const ts = a.tragsituation, t = ts.tAussen;
+            const seiten = [['links', N.lKl, ts.ueberstand.links, ts.lK.links], ['rechts', N.lKr, ts.ueberstand.rechts, ts.lK.rechts]];
+            const html = [];
+            seiten.forEach(([seite, name, u, lK]) => {
+                if (u > 0) {
+                    html.push(zeile(`Kragarm ${seite}: Der Balkon steht ü = ${f2(u)} m über die Außenkante der Wand vor (Schnitt A–A). Der Kragarm beginnt am Auflager in Wandmitte, also kommt die halbe Wanddicke t = ${cm(t)} cm dazu:`));
+                    html.push(ergebnis(`${name} = ü + t / 2 = ${f2(u)} + ${zw(t, 4)} / 2 = ${zw(lK, 4)} m`));
+                } else {
+                    html.push(ergebnis(`${name} = 0 (${seite} kein Kragarm)`));
+                }
+            });
+            if (a.regel === 'faktor' && (ts.lK.links > 0 || ts.lK.rechts > 0)) html.push('<p class="text-xs text-slate-500">Auch mit der vereinfachten Regel für das Feld wird der Kragarm ab Wandmitte gemessen.</p>');
+            return html.join('');
+        }
+
+        // Tragsystem aus Grundriss und Schnitt: Spannrichtung, tragende Wände, Kragarm
+        function loesungTragsystem(a) {
+            const ts = a.tragsituation, holz = a.art === 'holz';
+            const w1 = ts.segmente[ts.lager[0]], w2 = ts.segmente[ts.lager[1]];
+            const wand = w => `${w.aussen ? 'Außenwand' : 'Innenwand'} (${cm(w.t)} cm)`;
+            const html = [];
+            html.push(zeile(holz
+                ? 'Die Balken (Pos. 1) spannen im Grundriss von links nach rechts (Spannrichtungspfeil, Balken gestrichelt).'
+                : 'Der Unterzug (Pos. 1) spannt im Grundriss von links nach rechts (gestrichelt). Die Decke liegt auf dem Unterzug und auf den Längswänden.'));
+            html.push(zeile(`Pos. 1 liegt nur auf Wänden quer zur Spannrichtung: links auf der ${wand(w1)}, rechts auf der ${wand(w2)}. ` +
+                (holz ? 'Die Längswände oben und unten im Grundriss laufen parallel zu den Balken und tragen sie nicht.' : 'Die Längswände oben und unten tragen nur die Decke, nicht den Unterzug.')));
+            const raum2 = ts.segmente.some(g => g.art === 'raum' && g.pos === 2);
+            if (raum2) html.push(zeile('Pos. 1 endet auf der Innenwand: Im Nachbarraum liegt Pos. 2 mit anderer Spannrichtung. Die Außenwand dahinter trägt Pos. 1 nicht.'));
+            const kragarme = [ts.ueberstand.links > 0 ? 'links' : '', ts.ueberstand.rechts > 0 ? 'rechts' : ''].filter(Boolean);
+            if (kragarme.length) {
+                html.push(zeile(`${kragarme.length === 2 ? 'Links und rechts' : kragarme[0] === 'links' ? 'Links' : 'Rechts'} ${holz ? 'laufen die Balken' : 'läuft der Unterzug'} über die Außenwand hinaus und ${holz ? 'tragen' : 'trägt'} den Balkon (Schnitt A–A). ` +
+                    `Dieser Teil hat kein Auflager mehr: ${kragarme.length === 2 ? 'zwei Kragarme' : 'ein Kragarm'}.`));
+            } else {
+                html.push(zeile(`${holz ? 'Die Balken enden' : 'Der Unterzug endet'} an beiden Enden auf der Wand – kein Bauteil ragt darüber hinaus, also kein Kragarm.`));
+            }
+            html.push(ergebnis(`Statisches System: ${systemName(ts.system)}; A Festlager, B Loslager, jeweils in Wandmitte.`));
+            return html.join('');
         }
 
 const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflagerkräfte ersetzt – am Festlager A ${N.A} und ${sub('A', 'Ed,H')}, am Loslager B nur ${N.B}. ΣF<sub>x</sub> = 0: ${sub('A', 'Ed,H')} = 0, weil keine waagerechten Lasten wirken.`);
@@ -478,13 +615,16 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
 
         // Rechenweg für den Einfeldträger mit Zahlen (rechenwegEinfeldtraeger aus statik-core.js)
         function rechenweg(a) { return rechenwegEinfeldtraeger({ L: a.system.L, pointLoads: a.system.pointLoads, udls: a.system.udls }); }
-        function resName(a, t) { return t.art === 'F' ? lastName(a, t.index) : sub('F', 'q'); }
+        function resName(a, t) {
+            if (t.art === 'F') return lastName(a, t.index);
+            return a.system.udls.length > 1 ? sub('F', 'q,' + (t.index + 1)) : sub('F', 'q');
+        }
 
         function loesungAuflager(a, mitFreimachen) {
             const rw = rechenweg(a), L = a.system.L;
             const lasten = rw.lasten.map(t => t.art === 'F'
                 ? `${resName(a, t)} = ${zw(t.R, 2)} kN bei x = ${zw(t.xs)} m`
-                : `${resName(a, t)} = ${N.Ed} · l = ${zw(t.q)} · ${zw(t.l)} = ${zw(t.R)} kN bei x<sub>S</sub> = ${zw(t.xs)} m (Schwerpunkt)`);
+                : `${resName(a, t)} = ${udlName(a.system.udls[t.index])} · l = ${zw(t.q)} · ${zw(t.l)} = ${zw(t.R)} kN bei x<sub>S</sub> = ${zw(t.xs)} m (Schwerpunkt)`);
             const summe = arm => {
                 const terme = rw.lasten.filter(t => Math.abs(arm(t)) > 1e-9);
                 return { text: terme.map(t => `${z(t.R)} · ${z(arm(t))}`).join(' + ') || '0', wert: terme.reduce((s, t) => s + t.R * arm(t), 0) };
@@ -559,8 +699,8 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             const kopf = `<p class="font-bold text-slate-800 mb-1">${TEIL_NAMEN[a.teil]}${istDecke(a) || a.stuetzweite ? ` – ${a.art === 'holz' ? 'Holzbalkendecke' : 'Stahlbetondecke'}` : ''}</p>`;
             let text = '';
             if (istDecke(a)) text += `<p>${deckenBeschreibung(a)}</p>`;
-            if (a.teil === 'komplett') {
-                text += `<p class="mt-2">${a.art === 'holz' ? 'Die Balken liegen' : 'Der Unterzug liegt'} als Einfeldträger auf Mauerwerk: ${auflagerText(a)}.</p>`;
+            if (a.tragsituation) {
+                text += `<p${istDecke(a) ? ' class="mt-2"' : ''}>${planBeschreibung(a)}</p>`;
             } else if (a.teil === 'leff') {
                 text += `<p>Ein ${bauteilText(a)} liegt als Einfeldträger auf Mauerwerk: ${auflagerText(a)}.</p>`;
             } else if (a.system) {
@@ -588,7 +728,17 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             angabenZeigen(a);
             document.getElementById('tabellenInhalt').innerHTML = tabellenHilfe();
 
-            const mitSkizze = !!(a.stuetzweite || a.system);
+            const mitPlan = !!a.tragsituation;
+            document.getElementById('planFigur').classList.toggle('hidden', !mitPlan);
+            if (mitPlan) {
+                document.getElementById('planText').textContent = 'Maße nach DIN 1356: unter 1 m in cm (36⁵ = 36,5 cm), sonst in m. Gestrichelt: Pos. 1' +
+                    (a.tragsituation.ueberstand.links > 0 || a.tragsituation.ueberstand.rechts > 0 ? ' und Balkon' : '') +
+                    ' über der Schnittebene des Grundrisses. Grundriss und Schnitt im selben Maßstab, geschnittene Wände schraffiert.' +
+                    (W_SCHMAL() ? ' Zeichnung zur Seite schieben oder ⛶ für Vollbild.' : '');
+                document.getElementById('plan').setAttribute('aria-label', planBeschriftung(a));
+                plan.setze((ctx, W, H) => zeichnePlan(ctx, W, H, a));
+            }
+            const mitSkizze = !mitPlan && !!(a.stuetzweite || a.system);
             document.getElementById('skizzeFigur').classList.toggle('hidden', !mitSkizze);
             document.getElementById('skizzeText').textContent = a.stuetzweite
                 ? 'Skizze nicht maßstäblich. Die Auflagerkraft wirkt in der Mitte der Auflagertiefe t.'
@@ -602,18 +752,13 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                     <p class="font-bold text-slate-800">${buchstabe(i)}) ${t.titel}</p>
                     <p class="text-sm text-slate-700 mt-1">${t.frage}</p>
                     ${operatorText(t.operatoren || [])}
-                    ${t.felder.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">${t.felder.map(f => `
-                        <div class="flex items-center gap-2">
-                            <label for="in_${f.id}" class="w-16 shrink-0 text-sm font-semibold text-slate-700">${f.name} =</label>
-                            <input id="in_${f.id}" type="number" step="any" inputmode="decimal" class="w-28 border border-slate-300 rounded-lg px-2 py-1.5 text-sm" autocomplete="off">
-                            <span class="text-sm text-slate-500 w-12">${f.einheit}</span>
-                            <span id="fb_${f.id}" class="text-lg" aria-live="polite"></span>
-                        </div>`).join('')}</div>` : ''}
+                    ${feldHtml(t.felder)}
                     <button type="button" class="pa-btn-loesung mt-3 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors" data-teilnr="${i}" aria-expanded="false">💡 Lösung ${buchstabe(i)}) zeigen</button>
                     <div class="pa-loesung hidden mt-3 bg-fuchsia-50/40 rounded-r-lg p-3 text-sm text-slate-700 space-y-1" id="loesung_${i}">
                         ${t.zeichnung === 'frei' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="210" data-responsive="1" role="img" aria-label="Freigemachter Träger: Lasten und Auflagerkräfte als Pfeile, Auflager durch die Kräfte ersetzt"></canvas><figcaption class="text-xs text-slate-500 mt-1">Freikörperbild: Die Auflager sind durch die Auflagerkräfte ersetzt (Richtung angenommen).</figcaption></figure>` : ''}
                         ${t.loesung()}
                         ${t.zeichnung === 'verlauf' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="520" data-responsive="1" role="img" aria-label="Träger mit Lasten, Querkraftverlauf V und Momentenverlauf M mit den Werten an den markanten Stellen"></canvas></figure>` : ''}
+                        ${t.zeichnung === 'system' ? `<figure class="pa-figur mt-2"><canvas id="zeichnung_${i}" width="900" height="140" data-responsive="1" role="img" aria-label="Statisches System von Pos. 1: ${systemName(a.loesung.system)} mit Festlager A, Loslager B und den Stützweiten"></canvas><figcaption class="text-xs text-slate-500 mt-1">Statisches System von Pos. 1 (Auflager in Wandmitte).</figcaption></figure>` : ''}
                         ${t.selbst ? `<div class="pt-2 border-t border-fuchsia-100 mt-2"><p class="font-semibold">Wie gut passt deine Skizze?</p>
                             <div class="flex flex-wrap gap-2 mt-1">
                                 <button type="button" class="pa-selbst text-sm font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-3 py-1.5 rounded-lg disabled:opacity-40" data-wert="2">✅ stimmt</button>
@@ -635,6 +780,28 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             document.getElementById('btnAlleLoesungen').textContent = '💡 Alle Lösungen zeigen';
         }
 
+        // Eingabefelder: Auswahl (Tragsystem) über die ganze Breite, Zahlen im Raster
+        function feldHtml(felder) {
+            const wahl = felder.filter(f => f.typ === 'wahl'), zahlen = felder.filter(f => f.typ !== 'wahl');
+            // lange Namen (z. B. l_K,rechts): alle Beschriftungen der Teilaufgabe gleich breit, damit die Felder fluchten
+            const breit = zahlen.some(f => f.name.replace(/<[^>]+>/g, '').length > 5);
+            return wahl.map(f => `
+                    <div class="flex flex-wrap items-center gap-2 mt-3">
+                        <label for="in_${f.id}" class="text-sm font-semibold text-slate-700">${f.name}:</label>
+                        <select id="in_${f.id}" class="pa-wahl border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="">– bitte wählen –</option>${f.optionen.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}
+                        </select>
+                        <span id="fb_${f.id}" class="text-lg" aria-live="polite"></span>
+                    </div>`).join('') +
+                (zahlen.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">${zahlen.map(f => `
+                        <div class="flex items-center gap-2">
+                            <label for="in_${f.id}" class="${breit ? 'w-24' : 'w-16'} shrink-0 text-sm font-semibold text-slate-700">${f.name} =</label>
+                            <input id="in_${f.id}" type="number" step="any" inputmode="decimal" class="w-28 border border-slate-300 rounded-lg px-2 py-1.5 text-sm" autocomplete="off">
+                            <span class="text-sm text-slate-500 w-12">${f.einheit}</span>
+                            <span id="fb_${f.id}" class="text-lg" aria-live="polite"></span>
+                        </div>`).join('')}</div>` : '');
+        }
+
         let verlaufZeichnungen = {};
         function loesungZeigen(i, an) {
             const box = document.getElementById('loesung_' + i);
@@ -650,7 +817,9 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 if (!verlaufZeichnungen[i]) {
                     verlaufZeichnungen[i] = art === 'frei'
                         ? responsiveCanvas(canvas, () => SYSTEM_Y + 118, (ctx, W, H) => zeichneFreikoerper(ctx, W, H, aufgabe))
-                        : responsiveCanvas(canvas, () => VERLAUF_OBEN + 130 + 52 + 140 + 22, (ctx, W, H) => zeichneVerlauf(ctx, W, H, aufgabe));
+                        : art === 'system'
+                            ? responsiveCanvas(canvas, () => 128, (ctx, W, H) => zeichneStatischesSystem(ctx, W, H, aufgabe))
+                            : responsiveCanvas(canvas, () => VERLAUF_OBEN + 130 + 52 + 140 + 22, (ctx, W, H) => zeichneVerlauf(ctx, W, H, aufgabe));
                 }
                 verlaufZeichnungen[i].zeichne();
             }
@@ -677,6 +846,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         function kurzbeschreibung(a) {
             const teileText = [`${TEIL_NAMEN[a.teil]}, Code ${a.code}`];
             if (istDecke(a)) teileText.push(`${deckenName(a)}, Nutzung ${a.decke.nutzung.kat}${wichtenAngeben() ? '' : ', Wichten selbst nachgeschlagen'}`);
+            if (a.tragsituation) teileText.push(`aus Grundriss: ${systemName(a.tragsituation.system)}`);
             if (a.stuetzweite) teileText.push(`l_n = ${f2(a.stuetzweite.ln)} m, t = ${cm(a.stuetzweite.t1)}/${cm(a.stuetzweite.t2)} cm (${a.regel === 'faktor' ? '1,05 · l_n' : 'a = t/2'})`);
             if (a.system && a.teil !== 'komplett') teileText.push(`Träger L = ${f2(a.system.L)} m (${a.system.typ})`);
             return teileText.join('; ');
@@ -693,7 +863,20 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             const hinweise = [];
             felder.forEach(f => {
                 const roh = document.getElementById('in_' + f.id).value;
-                const ok = pruefeWert(roh, f.soll);
+                if (f.typ === 'wahl') {
+                    const okWahl = roh === f.soll;
+                    document.getElementById('fb_' + f.id).textContent = okWahl ? '✅' : '❌';
+                    if (okWahl) richtig++;
+                    details.push(`${f.name}: gewählt ${roh ? systemName(roh) : '—'} / richtig ${systemName(f.soll)} ${okWahl ? '✅' : '❌'}`);
+                    if (!okWahl && roh) {
+                        const kragSoll = f.soll !== 'einfeld', kragIst = roh !== 'einfeld';
+                        hinweise.push(kragSoll && !kragIst ? 'Tragsystem: Läuft Pos. 1 über eine Außenwand hinaus und trägt einen Balkon (Schnitt A–A), ist dieser Teil ein Kragarm.'
+                            : !kragSoll ? 'Tragsystem: Pos. 1 endet an beiden Enden auf einer Wand – ohne Überstand gibt es keinen Kragarm.'
+                            : 'Tragsystem: Auf welcher Seite steht der Balkon über? Links und rechts wie im Grundriss.');
+                    }
+                    return;
+                }
+                const ok = roh !== '' && pruefeWert(roh, f.soll);
                 const wert = roh === '' ? NaN : Number(String(roh).replace(',', '.'));
                 document.getElementById('fb_' + f.id).textContent = ok ? '✅' : '❌';
                 if (ok) richtig++;
@@ -708,6 +891,14 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                             : `${N.leff}: Du hast mit 1,05 · ${N.ln} gerechnet – eingestellt ist ${N.leff} = ${N.ln} + t₁/2 + t₂/2.`);
                         if (pruefeWert(wert, sw.ln + sw.t1 + sw.t2)) hinweise.push(`${N.leff}: Die ganze Auflagertiefe t zählt nicht – nur die Hälfte (Mitte des Auflagers).`);
                     }
+                    if (f.id === 'leff' && aufgabe.tragsituation && pruefeWert(wert, aufgabe.stuetzweite.ln)) hinweise.push(`${N.leff}: Die lichte Weite allein reicht nicht – das Auflager liegt in Wandmitte.`);
+                    if ((f.id === 'lKl' || f.id === 'lKr') && aufgabe.tragsituation) {
+                        const ts = aufgabe.tragsituation, u = f.id === 'lKl' ? ts.ueberstand.links : ts.ueberstand.rechts;
+                        if (u > 0 && pruefeWert(wert, u)) hinweise.push(`${f.name}: Das ist nur der Überstand ü. Der Kragarm beginnt am Auflager in Wandmitte: ${N.lK} = ü + t/2.`);
+                        else if (u > 0 && pruefeWert(wert, u + ts.tAussen)) hinweise.push(`${f.name}: Nur die halbe Wanddicke zählt: ${N.lK} = ü + t/2.`);
+                        else if (u === 0) hinweise.push(`${f.name}: Auf dieser Seite ragt Pos. 1 nicht über die Wand hinaus – kein Kragarm, also 0.`);
+                    }
+                    if (f.id === 'qkBalkon' && aufgabe.decke && pruefeWert(wert, aufgabe.decke.last.qk)) hinweise.push(`${N.qkB}: Für Balkone gilt Kategorie Z mit 4,0 kN/m² (ohne Trennwandzuschlag) – nicht die Nutzlast des Raums.`);
                     if (f.id === 'gk' && aufgabe.decke && pruefeWert(wert / 100, f.soll)) hinweise.push(`${N.gk}: etwa 100-mal zu groß – Dicken in Metern einsetzen.`);
                     else if (f.id === 'gk' && aufgabe.decke && !wichtenAngeben() && Math.abs(wert - f.soll) <= Math.max(0.1 * f.soll, 0.15)) hinweise.push(`${N.gk}: knapp daneben – vergleiche deine Wichten mit der Tabelle unter „📖 Tabellen“; damit rechnet die Lösung.`);
                     if (['MA', 'MB', 'MF'].indexOf(f.id) >= 0 && pruefeWert(-wert, f.soll)) hinweise.push(`${f.name}: Betrag stimmt, aber das Vorzeichen nicht (Stützmoment am Kragarm negativ, Feldmoment positiv).`);
@@ -803,7 +994,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         const SYSTEM_Y = 92;
         function skizzenHoehe(a) {
             if (!a) return 190;
-            if (a.stuetzweite) return a.teil === 'komplett' ? 200 : 166;
+            if (a.stuetzweite) return 166;
             return SYSTEM_Y + 92;
         }
 
@@ -814,22 +1005,13 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
 
         // Balken auf zwei Wänden: lichte Weite, Auflagertiefen und wirksame Stützweite (nicht maßstäblich bei t)
         function zeichneAuflagerSkizze(ctx, W, H, a) {
-            const sw = a.stuetzweite, komplett = a.teil === 'komplett';
+            const sw = a.stuetzweite;
             const rand = 24, gesamt = sw.ln + sw.t1 + sw.t2;
             const k = (W - 2 * rand) / gesamt;
             const t1 = Math.max(16, sw.t1 * k), t2 = Math.max(16, sw.t2 * k);
             const ln = W - 2 * rand - t1 - t2;
             const xA = rand, xI1 = rand + t1, xI2 = xI1 + ln, xE = xI2 + t2;
-            const yB = komplett ? 66 : 56, hB = 14, yW = yB + hB, hW = 44;
-            // Last aus der Decke (nur komplette Aufgabe)
-            if (komplett) {
-                ctx.fillStyle = 'rgba(220,38,38,0.08)';
-                ctx.fillRect(xA, yB - 34, xE - xA, 22);
-                const n = Math.max(6, Math.round((xE - xA) / 60));
-                for (let i = 0; i <= n; i++) pfeil(ctx, xA + (xE - xA) * i / n, yB - 34, yB - 2, FARBE.last, 1.5);
-                ctx.fillStyle = FARBE.last; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-                fillTextSub(ctx, W < 480 ? 'Last E_{d} (selbst berechnen)' : 'Last aus der Decke: E_{d} = g_{d} + q_{d} (selbst berechnen)', W / 2, yB - 37);
-            }
+            const yB = 56, hB = 14, yW = yB + hB, hW = 44;
             // Wände (Mauerwerk schraffiert)
             [[xA, t1], [xI2, t2]].forEach(([x, b]) => {
                 ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x, yW, b, hW);
@@ -844,9 +1026,9 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.5; ctx.strokeRect(xA, yB, xE - xA, hB);
             // Auflagerpunkte in der Mitte der Auflagertiefe
             const pA = xA + t1 / 2, pB = xI2 + t2 / 2;
-            const yM = yW + hW + 22, yEff = komplett ? yM + 46 : yB - 24;
+            const yM = yW + hW + 22, yEff = yB - 24;
             ctx.setLineDash([4, 4]); ctx.strokeStyle = '#a21caf'; ctx.lineWidth = 1.2;
-            [pA, pB].forEach(x => { ctx.beginPath(); ctx.moveTo(x, komplett ? yB - 2 : yEff - 6); ctx.lineTo(x, komplett ? yEff + 6 : yW + hW + 4); ctx.stroke(); });
+            [pA, pB].forEach(x => { ctx.beginPath(); ctx.moveTo(x, yEff - 6); ctx.lineTo(x, yW + hW + 4); ctx.stroke(); });
             ctx.setLineDash([]);
             ctx.fillStyle = '#a21caf';
             [pA, pB].forEach(x => { ctx.beginPath(); ctx.arc(x, yB + hB, 3.5, 0, Math.PI * 2); ctx.fill(); });
@@ -1031,6 +1213,407 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             });
         }
 
+        // ================= Grundriss und Schnitt A–A =================
+        // Ausschnitt aus einem Wohnhaus wie in der Prüfung: oben der Grundriss des Erdgeschosses (Wände geschnitten
+        // und schraffiert, die Decke Pos. 1 und der Balkon liegen darüber und sind gestrichelt), darunter der
+        // Schnitt A–A entlang der Spannrichtung im selben Maßstab, sodass die Wände übereinanderstehen.
+        // Längen in m: x ab der linken Außenkante, im Grundriss y ab der oberen Außenkante. Maßzahlen nach DIN 1356-1.
+        const W_SCHMAL = () => window.innerWidth < 640;
+        const RAUMNAMEN = ['Wohnen', 'Arbeiten', 'Schlafen', 'Essen', 'Kind', 'Büro'];
+        const NEBENRAEUME = ['Küche', 'Flur', 'Bad', 'Abstellraum'];
+
+        // Maßzahl nach DIN 1356-1: unter 1 m in cm (24, 36⁵), sonst in m (4,01; 7,42⁵)
+        function dinMass(m) {
+            const mm = Math.round(m * 1000);
+            if (mm % 5 !== 0) return zw(m, 3);
+            const cmGanz = Math.floor(mm / 10), hoch = mm % 10 === 5 ? '⁵' : '';
+            return m < 1 ? String(cmGanz) + hoch : fmt(cmGanz / 100, 2) + hoch;
+        }
+
+        // Abmessungen von Pos. 1 und des Fußbodens in m (ohne Decke: übliche Werte)
+        function planBauteil(a) {
+            const d = a.decke, summe = liste => liste.reduce((s, x) => s + x.d, 0) / 100;
+            if (a.art === 'holz') {
+                const b = d ? d.balken : a.bauteil;
+                return {
+                    holz: true, b: b.b / 100, h: b.h / 100, e: b.e / 100,
+                    oben: d ? summe(d.schichten.filter(x => x.lage === 'oben')) : 0.08,
+                    unten: d ? summe(d.schichten.filter(x => x.lage === 'unten')) : 0.025
+                };
+            }
+            const u = d ? d.unterzug : a.bauteil;
+            const iBeton = d ? d.schichten.findIndex(x => x.id === 'stahlbeton') : -1;
+            return {
+                holz: false, b: u.b / 100, h: u.h / 100,
+                platte: iBeton >= 0 ? d.schichten[iBeton].d / 100 : 0.2,
+                oben: iBeton >= 0 ? summe(d.schichten.slice(0, iBeton)) : 0.1
+            };
+        }
+
+        // Lage aller Teile für die Breite W; liefert auch die Höhe H der Zeichnung
+        function planLayout(W, a) {
+            const ts = a.tragsituation, bt = planBauteil(a);
+            const tA = ts.tAussen, tiefe = ts.raumtiefe + 2 * tA;
+            const bGes = ts.segmente.reduce((s, g) => s + (g.art === 'wand' ? g.t : g.l), 0);
+            const uL = ts.ueberstand.links, uR = ts.ueberstand.rechts;
+            const randL = 68, randR = 46;   // links: senkrechte Maßkette und Schnittlinie, rechts: Schnittlinie
+            const k = Math.min((W - randL - randR) / (bGes + uL + uR), (W < 700 ? 240 : 290) / tiefe, 68);   // px je m
+            const xLinks = randL + (W - randL - randR - (bGes + uL + uR) * k) / 2 + uL * k;
+            const X = m => xLinks + m * k;
+            const yP = 50;
+            const Y = m => yP + m * k;
+            let x = 0;
+            const seg = ts.segmente.map((g, i) => {
+                const x1 = x;
+                x += g.art === 'wand' ? g.t : g.l;
+                return Object.assign({ i, x1, x2: x }, g);
+            });
+            const w1 = seg[ts.lager[0]], w2 = seg[ts.lager[1]];
+            // Pos. 1 liegt über die ganzen tragenden Wände; mit Balkon reicht es bis zum Kragarmende
+            const pos1 = { x1: uL > 0 ? -uL : w1.x1, x2: uR > 0 ? bGes + uR : w2.x2 };
+            // Achsen der Balken bzw. des Unterzugs (y in m)
+            let achsen;
+            if (bt.holz) {
+                const n = Math.max(2, Math.floor(ts.raumtiefe / bt.e + 1e-9));
+                const rest = (ts.raumtiefe - (n - 1) * bt.e) / 2;
+                achsen = [];
+                for (let j = 0; j < n; j++) achsen.push(tA + rest + j * bt.e);
+            } else {
+                achsen = [tA + ts.raumtiefe / 2];
+            }
+            const ySchnittlinie = achsen[Math.floor((achsen.length - 1) / 2)];
+            // Schnitt A–A (px): Oberkante Fußboden, Unterkante Pos. 1, Wände unten abgebrochen
+            const yP1 = Y(tiefe), yKette = yP1 + 30, yGesamt = yKette + 24, ySchnitt = yGesamt + 46;
+            const yOK = ySchnitt + 14 + 1.0 * k;   // Platz für das Geländer (1,0 m)
+            const lage = { yOK };
+            if (bt.holz) {
+                lage.yBalkenOben = yOK + Math.max(bt.oben * k, 3);
+                lage.yU = lage.yBalkenOben + bt.h * k;
+            } else {
+                lage.yPlatteOben = yOK + Math.max(bt.oben * k, 3);
+                lage.yPlatteUnten = lage.yPlatteOben + bt.platte * k;
+                lage.yU = lage.yPlatteUnten + (bt.h - bt.platte) * k;
+            }
+            lage.yWandUnten = lage.yU + Math.max(1.0 * k, 46);
+            return Object.assign(lage, {
+                ts, bt, k, X, Y, tA, tiefe, bGes, uL, uR, seg, pos1, achsen, ySchnittlinie,
+                yP, yP1, yKette, yGesamt, ySchnitt, H: Math.round(lage.yWandUnten + 16)
+            });
+        }
+
+        // geschnittenes Mauerwerk: grau mit Schraffur unter 45°
+        function mauerwerk(ctx, rechtecke) {
+            ctx.save();
+            ctx.fillStyle = '#e2e8f0';
+            rechtecke.forEach(r => ctx.fillRect(r.x, r.y, r.w, r.h));
+            ctx.beginPath();
+            rechtecke.forEach(r => ctx.rect(r.x, r.y, r.w, r.h));
+            ctx.clip();
+            const x1 = Math.min.apply(null, rechtecke.map(r => r.x)), x2 = Math.max.apply(null, rechtecke.map(r => r.x + r.w));
+            const y1 = Math.min.apply(null, rechtecke.map(r => r.y)), y2 = Math.max.apply(null, rechtecke.map(r => r.y + r.h));
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+            for (let s = x1 - (y2 - y1); s < x2; s += 6) { ctx.beginPath(); ctx.moveTo(s, y2); ctx.lineTo(s + (y2 - y1), y1); ctx.stroke(); }
+            ctx.restore();
+        }
+
+        function hilfslinie(ctx, x1, y1, x2, y2) {
+            ctx.save(); ctx.strokeStyle = FARBE.mass; ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.restore();
+        }
+
+        // senkrechte Maßlinie, Maßzahl um 90° gedreht links davon
+        function masslinieSenkrecht(ctx, x, y1, y2, text) {
+            ctx.save();
+            ctx.strokeStyle = FARBE.mass; ctx.fillStyle = FARBE.mass; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+            [y1, y2].forEach(y => { ctx.beginPath(); ctx.moveTo(x - 4, y + 4); ctx.lineTo(x + 4, y - 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.stroke(); });
+            ctx.translate(x - 3, (y1 + y2) / 2); ctx.rotate(-Math.PI / 2);
+            ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+        }
+
+        function doppelpfeil(ctx, x1, y1, x2, y2, farbe) {
+            pfeilVon(ctx, (x1 + x2) / 2, (y1 + y2) / 2, x1, y1, farbe, 1.6);
+            pfeilVon(ctx, (x1 + x2) / 2, (y1 + y2) / 2, x2, y2, farbe, 1.6);
+        }
+
+        // Text mit weißem Grund (über Schraffur und gestrichelten Linien lesbar); y = Mitte der Zeile
+        function textMitGrund(ctx, text, x, y, schrift, farbe, ausrichtung) {
+            ctx.save();
+            ctx.font = schrift; ctx.textBaseline = 'middle';
+            const b = ctx.measureText(text.replace(/[_{}]/g, '')).width;
+            const l = ausrichtung === 'left' ? x : ausrichtung === 'right' ? x - b : x - b / 2;
+            ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(l - 3, y - 8, b + 6, 16);
+            ctx.fillStyle = farbe || FARBE.text; ctx.textAlign = 'left';
+            fillTextSub(ctx, text, l, y);
+            ctx.restore();
+            return b;
+        }
+
+        // waagerechte Bruchlinie (unteres Ende einer abgebrochenen Wand)
+        function bruchWaagerecht(ctx, x1, x2, y) {
+            const m = (x1 + x2) / 2;
+            ctx.save();
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(x1 - 1, y, x2 - x1 + 2, 6);
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x1 - 5, y); ctx.lineTo(m - 4, y); ctx.lineTo(m - 1, y - 5); ctx.lineTo(m + 2, y + 5); ctx.lineTo(m + 4, y); ctx.lineTo(x2 + 5, y);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function zeichnePlan(ctx, W, H, a) {
+            const p = planLayout(W, a);
+            ctx.fillStyle = FARBE.text; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            ctx.fillText('Grundriss Erdgeschoss', 8, 20);
+            ctx.fillText('Schnitt A–A', 8, p.ySchnitt);
+            zeichneGrundriss(ctx, W, p, a);
+            zeichneSchnittAA(ctx, W, p, a);
+        }
+
+        function zeichneGrundriss(ctx, W, p, a) {
+            const ts = p.ts, bt = p.bt, k = p.k, X = p.X, Y = p.Y, tA = p.tA, bGes = p.bGes, uL = p.uL, uR = p.uR;
+            const yI1 = Y(tA), yI2 = Y(p.tiefe - tA);
+            const raeume = p.seg.filter(g => g.art === 'raum');
+            const raum1 = raeume.find(g => g.pos === 1), raum2 = raeume.find(g => g.pos === 2);
+            // Einzugsbreite des Unterzugs (komplette Aufgabe): Streifen b, halb über und halb unter dem Unterzug
+            if (!bt.holz && a.decke) {
+                const b = a.decke.breite, ym = p.achsen[0];
+                ctx.fillStyle = 'rgba(162, 28, 175, 0.07)';
+                ctx.fillRect(X(p.pos1.x1), Y(ym - b / 2), (p.pos1.x2 - p.pos1.x1) * k, b * k);
+            }
+            // Wände
+            const rechtecke = [{ x: X(0), y: Y(0), w: bGes * k, h: tA * k }, { x: X(0), y: yI2, w: bGes * k, h: tA * k }];
+            p.seg.filter(g => g.art === 'wand').forEach(g => rechtecke.push({ x: X(g.x1), y: Y(0), w: g.t * k, h: p.tiefe * k }));
+            mauerwerk(ctx, rechtecke);
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.8;
+            ctx.strokeRect(X(0), Y(0), bGes * k, p.tiefe * k);
+            raeume.forEach(g => ctx.strokeRect(X(g.x1), yI1, g.l * k, yI2 - yI1));
+            // Fenster in den Längswänden (Laibungen kräftig, Rahmen und Glas dünn)
+            const fenster = (xm, breite, yWand) => {
+                const x1 = X(xm - breite / 2), w = breite * k, h = tA * k;
+                ctx.save();
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(x1, yWand, w, h);
+                ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                [yWand, yWand + h, yWand + h / 2 - 1.5, yWand + h / 2 + 1.5].forEach(y => { ctx.moveTo(x1, y); ctx.lineTo(x1 + w, y); });
+                ctx.stroke();
+                ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(x1, yWand); ctx.lineTo(x1, yWand + h); ctx.moveTo(x1 + w, yWand); ctx.lineTo(x1 + w, yWand + h); ctx.stroke();
+                ctx.restore();
+            };
+            raeume.forEach(g => {
+                const xm = (g.x1 + g.x2) / 2, b = Math.min(1.26, 0.45 * g.l);
+                fenster(xm, b, Y(0));
+                if (g.pos === 1) fenster(xm, b, yI2);
+            });
+            // Balkon und Pos. 1 über der Schnittebene: gestrichelt
+            ctx.save();
+            ctx.setLineDash([6, 4]); ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.2;
+            if (uL > 0) ctx.strokeRect(X(-uL), yI1, uL * k, yI2 - yI1);
+            if (uR > 0) ctx.strokeRect(X(bGes), yI1, uR * k, yI2 - yI1);
+            ctx.strokeStyle = '#9a3412'; ctx.setLineDash([8, 4]);
+            const xa = X(p.pos1.x1), laenge = (p.pos1.x2 - p.pos1.x1) * k;
+            if (bt.holz) {
+                const bw = bt.b * k;
+                ctx.lineWidth = 1.1;
+                p.achsen.forEach(y => {
+                    if (bw >= 4) ctx.strokeRect(xa, Y(y) - bw / 2, laenge, bw);
+                    else { ctx.beginPath(); ctx.moveTo(xa, Y(y)); ctx.lineTo(xa + laenge, Y(y)); ctx.stroke(); }
+                });
+            } else {
+                const bw = Math.max(bt.b * k, 5);
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(xa, Y(p.achsen[0]) - bw / 2, laenge, bw);
+            }
+            ctx.restore();
+            // Schnittlinie A–A mit Blickrichtung
+            const ys = Y(p.ySchnittlinie), xs1 = X(-uL) - 22, xs2 = X(bGes + uR) + 22;
+            ctx.save();
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 0.9; ctx.setLineDash([14, 3, 2, 3]);
+            ctx.beginPath(); ctx.moveTo(xs1, ys); ctx.lineTo(xs2, ys); ctx.stroke();
+            ctx.setLineDash([]); ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(xs1, ys); ctx.lineTo(xs1 + 12, ys); ctx.moveTo(xs2 - 12, ys); ctx.lineTo(xs2, ys); ctx.stroke();
+            ctx.restore();
+            [xs1 + 6, xs2 - 6].forEach(x => pfeilVon(ctx, x, ys, x, ys - 16, FARBE.traeger, 1.5));
+            ctx.fillStyle = FARBE.traeger; ctx.font = 'bold 13px sans-serif'; ctx.textBaseline = 'middle';
+            ctx.textAlign = 'right'; ctx.fillText('A', xs1 - 4, ys);
+            ctx.textAlign = 'left'; ctx.fillText('A', xs2 + 4, ys);
+            // Beschriftung: Räume, Spannrichtung, Pos. 1 und Pos. 2, Balkon
+            const schrift = W < 700 ? '11px sans-serif' : '12px sans-serif', fett = W < 700 ? 'bold 11px sans-serif' : 'bold 12px sans-serif';
+            const xm1 = X((raum1.x1 + raum1.x2) / 2), lPx = raum1.l * k;
+            const kennung = Math.round(ts.ln * 100 + ts.raumtiefe * 10);
+            if (bt.holz) {
+                const n = p.achsen.length;
+                textMitGrund(ctx, RAUMNAMEN[kennung % RAUMNAMEN.length], xm1, Y((p.achsen[0] + p.achsen[1]) / 2), fett);
+                const yPf = Y((p.achsen[n - 2] + p.achsen[n - 1]) / 2);
+                doppelpfeil(ctx, X(raum1.x1) + 10, yPf, X(raum1.x2) - 10, yPf, '#9a3412');
+                textMitGrund(ctx, 'Pos. 1', xm1, yPf - 11, fett, '#9a3412');
+                const angabe = `Balken ${zw(bt.b * 100, 1)}/${zw(bt.h * 100, 1)}, e = ${zw(bt.e * 100, 1)}`;
+                ctx.font = schrift;
+                if (ctx.measureText(angabe).width + 12 < lPx) textMitGrund(ctx, angabe, xm1, yPf + 12, schrift, '#9a3412');
+            } else {
+                const yUZ = Y(p.achsen[0]), bw = Math.max(bt.b * k, 5);
+                textMitGrund(ctx, RAUMNAMEN[kennung % RAUMNAMEN.length], xm1, Y(tA + ts.raumtiefe * 0.18), fett);
+                // Decke spannt quer zum Unterzug: von den Längswänden auf den Unterzug (Pfeile rechts im Raum)
+                const xd = X(raum1.x2) - Math.min(0.2 * lPx, 40);
+                doppelpfeil(ctx, xd, yI1 + 5, xd, yUZ - bw / 2 - 4, FARBE.mass);
+                doppelpfeil(ctx, xd, yUZ + bw / 2 + 4, xd, yI2 - 5, FARBE.mass);
+                textMitGrund(ctx, 'Decke', xd - 6, (yI1 + yUZ - bw / 2) / 2 + 10, schrift, FARBE.mass, 'right');
+                // Pos. 1 links über dem Unterzug, damit der Pfeil frei bleibt
+                const angabe = `Pos. 1: Unterzug ${Math.round(bt.b * 100)}/${Math.round(bt.h * 100)}`;
+                ctx.font = fett;
+                const kurz = ctx.measureText(angabe).width + 26 > xd - X(raum1.x1);
+                textMitGrund(ctx, kurz ? 'Pos. 1' : angabe, X(raum1.x1) + 8, yUZ - bw / 2 - 11, fett, '#9a3412', 'left');
+                if (a.decke) textMitGrund(ctx, 'Einzugsbreite', X(raum1.x1) + 8, Y(p.achsen[0] + a.decke.breite / 2) - 10, schrift, '#a21caf', 'left');
+            }
+            if (raum2) {
+                const xm2 = X((raum2.x1 + raum2.x2) / 2), yi = yI2 - yI1;
+                textMitGrund(ctx, NEBENRAEUME[kennung % NEBENRAEUME.length], xm2, yI1 + 0.18 * yi, fett);
+                doppelpfeil(ctx, xm2, yI1 + 0.34 * yi, xm2, yI2 - 0.1 * yi, FARBE.mass);
+                textMitGrund(ctx, 'Pos. 2', xm2 + 6, yI1 + 0.72 * yi, fett, FARBE.mass, 'left');
+            }
+            [[uL, X(-uL / 2)], [uR, X(bGes + uR / 2)]].forEach(([u, xm]) => {
+                if (u > 0) textMitGrund(ctx, 'Balkon', xm, yI1 + 0.2 * (yI2 - yI1), schrift);
+            });
+            // Maßketten: unten Wände und Räume, darunter das Gesamtmaß; links Wände und Raumtiefe
+            p.seg.forEach(g => hilfslinie(ctx, X(g.x1), p.yP1 + 4, X(g.x1), p.yKette + 6));
+            hilfslinie(ctx, X(bGes), p.yP1 + 4, X(bGes), p.yGesamt + 6);
+            hilfslinie(ctx, X(0), p.yKette + 6, X(0), p.yGesamt + 6);
+            p.seg.forEach(g => masslinie(ctx, X(g.x1), X(g.x2), p.yKette, dinMass(g.x2 - g.x1)));
+            masslinie(ctx, X(0), X(bGes), p.yGesamt, dinMass(bGes));
+            const xv = X(-uL) - 46;
+            const stellen = [0, tA, p.tiefe - tA, p.tiefe];
+            stellen.forEach(y => hilfslinie(ctx, X(0) - 4, Y(y), xv - 6, Y(y)));
+            for (let i = 0; i < 3; i++) masslinieSenkrecht(ctx, xv, Y(stellen[i]), Y(stellen[i + 1]), dinMass(stellen[i + 1] - stellen[i]));
+        }
+
+        function zeichneSchnittAA(ctx, W, p, a) {
+            const ts = p.ts, bt = p.bt, k = p.k, X = p.X, bGes = p.bGes, uL = p.uL, uR = p.uR;
+            const yOK = p.yOK, yU = p.yU, yWU = p.yWandUnten;
+            const xAnf = X(-uL), lGes = (bGes + uL + uR) * k;
+            const xP1 = X(p.pos1.x1), lP1 = (p.pos1.x2 - p.pos1.x1) * k;
+            const raeume = p.seg.filter(g => g.art === 'raum');
+            const raum2 = raeume.find(g => g.pos === 2);
+            // Oberkante der Wände: unter Pos. 1 die Unterkante von Pos. 1, sonst die Unterkante der Decke bzw. des Fußbodens
+            const yDeckeUnten = bt.holz ? p.yBalkenOben : p.yPlatteUnten;
+            p.seg.filter(g => g.art === 'wand').forEach(g => {
+                const oben = ts.lager.indexOf(g.i) >= 0 ? yU : yDeckeUnten;
+                mauerwerk(ctx, [{ x: X(g.x1), y: oben, w: g.t * k, h: yWU - oben }]);
+                ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.moveTo(X(g.x1), yWU); ctx.lineTo(X(g.x1), oben); ctx.lineTo(X(g.x2), oben); ctx.lineTo(X(g.x2), yWU); ctx.stroke();
+                bruchWaagerecht(ctx, X(g.x1), X(g.x2), yWU);
+            });
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 1.2;
+            if (bt.holz) {
+                const yBO = p.yBalkenOben;
+                schichtFlaeche(ctx, 'zementestrich', xAnf, yOK, lGes, yBO - yOK);
+                ctx.strokeRect(xAnf, yOK, lGes, yBO - yOK);
+                // Balken Pos. 1, längs geschnitten
+                schichtFlaeche(ctx, 'nadelholz', xP1, yBO, lP1, yU - yBO);
+                ctx.lineWidth = 1.5; ctx.strokeRect(xP1, yBO, lP1, yU - yBO);
+                // Deckenbekleidung unter den Balken
+                ctx.lineWidth = 1;
+                raeume.forEach(g => {
+                    const h = Math.max(bt.unten * k, 2);
+                    schichtFlaeche(ctx, 'gipskarton', X(g.x1), yU, g.l * k, h);
+                    ctx.strokeRect(X(g.x1), yU, g.l * k, h);
+                });
+                // Pos. 2 spannt quer zum Schnitt: Balken quer geschnitten (Rechteck mit Kreuz)
+                if (raum2) {
+                    const n = Math.max(1, Math.floor(raum2.l / bt.e));
+                    const rest = (raum2.l - (n - 1) * bt.e) / 2, bw = Math.max(bt.b * k, 4);
+                    for (let j = 0; j < n; j++) {
+                        const xm = X(raum2.x1 + rest + j * bt.e);
+                        schichtFlaeche(ctx, 'nadelholz', xm - bw / 2, yBO, bw, yU - yBO);
+                        ctx.strokeRect(xm - bw / 2, yBO, bw, yU - yBO);
+                        ctx.beginPath(); ctx.moveTo(xm - bw / 2, yBO); ctx.lineTo(xm + bw / 2, yU); ctx.moveTo(xm + bw / 2, yBO); ctx.lineTo(xm - bw / 2, yU); ctx.stroke();
+                    }
+                }
+            } else {
+                const yPO = p.yPlatteOben, yPU = p.yPlatteUnten;
+                schichtFlaeche(ctx, 'zementestrich', xAnf, yOK, lGes, yPO - yOK);
+                ctx.strokeRect(xAnf, yOK, lGes, yPO - yOK);
+                // Decke bzw. Balkonplatte und Unterzug Pos. 1, längs geschnitten
+                schichtFlaeche(ctx, 'stahlbeton', xAnf, yPO, lGes, yPU - yPO);
+                schichtFlaeche(ctx, 'stahlbeton', xP1, yPU, lP1, yU - yPU);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(xAnf, yPO); ctx.lineTo(xAnf + lGes, yPO); ctx.lineTo(xAnf + lGes, yPU);
+                if (xP1 + lP1 < xAnf + lGes - 0.5) ctx.lineTo(xP1 + lP1, yPU);
+                ctx.lineTo(xP1 + lP1, yU); ctx.lineTo(xP1, yU); ctx.lineTo(xP1, yPU);
+                if (xP1 > xAnf + 0.5) ctx.lineTo(xAnf, yPU);
+                ctx.closePath(); ctx.stroke();
+            }
+            // Geländer auf dem Balkon (Handlauf 1,0 m über dem Fußboden, Stäbe in Ansicht)
+            const gelaender = (xWand, xEnde) => {
+                const r = xEnde > xWand ? 1 : -1, yo = yOK - 1.0 * k;
+                const g1 = xWand + r * 0.1 * k, g2 = xEnde - r * 0.05 * k;
+                ctx.save(); ctx.strokeStyle = FARBE.traeger;
+                ctx.lineWidth = 0.7;
+                for (let x = g1; r * (g2 - x) > 3; x += r * Math.max(0.12 * k, 5)) { ctx.beginPath(); ctx.moveTo(x, yo); ctx.lineTo(x, yOK); ctx.stroke(); }
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(g1, yo); ctx.lineTo(g2, yo); ctx.lineTo(g2, yOK); ctx.stroke();
+                ctx.restore();
+            };
+            if (uL > 0) gelaender(X(0), X(-uL));
+            if (uR > 0) gelaender(X(bGes), X(bGes + uR));
+            // Beschriftung über dem Fußboden
+            const fett = W < 700 ? 'bold 11px sans-serif' : 'bold 12px sans-serif';
+            const raum1 = raeume.find(g => g.pos === 1);
+            textMitGrund(ctx, 'Pos. 1', X((raum1.x1 + raum1.x2) / 2), yOK - 10, fett, '#9a3412');
+            if (raum2) textMitGrund(ctx, 'Pos. 2', X((raum2.x1 + raum2.x2) / 2), yOK - 10, fett, FARBE.mass);
+            const schrift = W < 700 ? '11px sans-serif' : '12px sans-serif';
+            if (uL > 0) textMitGrund(ctx, 'Balkon', X(-uL / 2), yOK - 0.55 * k, schrift);
+            if (uR > 0) textMitGrund(ctx, 'Balkon', X(bGes + uR / 2), yOK - 0.55 * k, schrift);
+            // Balkonüberstand ü ab Außenkante Wand
+            const yM = yU + 24;
+            if (uL > 0) { hilfslinie(ctx, X(-uL), yU + 3, X(-uL), yM + 6); masslinie(ctx, X(-uL), X(0), yM, dinMass(uL)); }
+            if (uR > 0) { hilfslinie(ctx, X(bGes + uR), yU + 3, X(bGes + uR), yM + 6); masslinie(ctx, X(bGes), X(bGes + uR), yM, dinMass(uR)); }
+        }
+
+        // Kurzbeschreibung für Screenreader
+        function planBeschriftung(a) {
+            const ts = a.tragsituation;
+            const teile = ts.segmente.map(g => (g.art === 'wand'
+                ? `${g.aussen ? 'Außenwand' : 'Innenwand'} ${cm(g.t)} cm`
+                : `Raum ${f2(g.l)} m${g.pos === 2 ? ' mit Pos. 2 (spannt quer)' : ' mit Pos. 1'}`));
+            let text = `Grundriss und Schnitt A–A. Von links nach rechts: ${teile.join(', ')}. Pos. 1 spannt von links nach rechts.`;
+            if (ts.ueberstand.links > 0) text += ` Links ein Balkon, Überstand ${f2(ts.ueberstand.links)} m ab Außenkante Wand.`;
+            if (ts.ueberstand.rechts > 0) text += ` Rechts ein Balkon, Überstand ${f2(ts.ueberstand.rechts)} m ab Außenkante Wand.`;
+            return text;
+        }
+
+        // Lösung: statisches System von Pos. 1 mit Auflagern in Wandmitte und Stützweiten
+        function zeichneStatischesSystem(ctx, W, H, a) {
+            const ts = a.tragsituation, L = ts.stuetzweite.leff, lKl = ts.lK.links, lKr = ts.lK.rechts;
+            const xmin = -lKl, xmax = L + lKr, rand = 40;
+            const px = x => rand + (x - xmin) / (xmax - xmin) * (W - 2 * rand);
+            const y = 42;
+            ctx.strokeStyle = FARBE.traeger; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(px(xmin), y); ctx.lineTo(px(xmax), y); ctx.stroke(); ctx.lineCap = 'butt';
+            drawSupport(ctx, px(0), y + 3, 'fest');
+            drawSupport(ctx, px(L), y + 3, 'los');
+            ctx.fillStyle = FARBE.text; ctx.font = 'bold 13px sans-serif'; ctx.textBaseline = 'middle';
+            ctx.textAlign = 'right'; ctx.fillText('A', px(0) - 18, y + 16);
+            ctx.textAlign = 'left'; ctx.fillText('B', px(L) + 18, y + 16);
+            ctx.font = '12px sans-serif'; ctx.fillStyle = FARBE.mass; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            if (lKl > 0 && px(0) - px(xmin) > 64) ctx.fillText('Kragarm', (px(xmin) + px(0)) / 2, y - 8);
+            if (lKr > 0 && px(xmax) - px(L) > 64) ctx.fillText('Kragarm', (px(L) + px(xmax)) / 2, y - 8);
+            const yM = y + 62;
+            const abschnitt = (x1, x2, name, wert) => {
+                const text = `${name} = ${zw(wert, 4)} m`;
+                ctx.font = '12px sans-serif';
+                const passt = ctx.measureText(text.replace(/[_{}]/g, '')).width + 10 < px(x2) - px(x1);
+                masslinie(ctx, px(x1), px(x2), yM, passt ? text : name);
+            };
+            if (lKl > 0) abschnitt(xmin, 0, lKr > 0 ? 'l_{K,links}' : 'l_{K}', lKl);
+            abschnitt(0, L, 'l_{eff}', L);
+            if (lKr > 0) abschnitt(L, xmax, lKl > 0 ? 'l_{K,rechts}' : 'l_{K}', lKr);
+        }
+
         // Träger mit Auflagern, Lasten und Maßkette. y = Trägerachse.
         // mitWerten: Auflagerkräfte unter den Auflagern (Lösung), die Maßkette rückt dafür nach unten.
         function zeichneSystem(ctx, W, a, opt) {
@@ -1039,15 +1622,22 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             const rand = opt.frei ? 64 : 40;   // freigemacht: Platz für den waagerechten Pfeil A_Ed,H
             const px = x => rand + (x - xmin) / (xmax - xmin) * (W - 2 * rand);
             const y = opt.y;
-            // Gleichlast
+            // Gleichlasten (Balkon: E_d,Balkon); überlappt eine Beschriftung eine frühere, rückt sie eine Zeile höher
+            const belegtLast = [];
             s.udls.forEach(u => {
                 const x1 = px(u.start), x2 = px(u.end);
                 ctx.fillStyle = 'rgba(220,38,38,0.08)'; ctx.fillRect(x1, y - 30, x2 - x1, 24);
                 ctx.strokeStyle = FARBE.last; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x1, y - 30); ctx.lineTo(x2, y - 30); ctx.stroke();
-                const n = Math.max(4, Math.round((x2 - x1) / 45));
+                const n = Math.max(u.end - u.start < (xmax - xmin) / 4 ? 2 : 4, Math.round((x2 - x1) / 45));
                 for (let i = 0; i <= n; i++) pfeil(ctx, x1 + (x2 - x1) * i / n, y - 30, y - 4, FARBE.last, 1.3);
                 ctx.fillStyle = FARBE.last; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-                fillTextSub(ctx, `E_{d} = ${f2(u.q)} kN/m`, x1 + 2, y - 33);
+                const text = `${udlCanvas(u)} = ${f2(u.q)} kN/m`;
+                const b = ctx.measureText(text.replace(/[_{}]/g, '')).width;
+                const lx = Math.min(Math.max(x1 + 2, 4), W - 4 - b);
+                let ly = y - 33;
+                while (belegtLast.some(r => r.y === ly && lx < r.l + r.b + 8 && lx + b + 8 > r.l)) ly -= 15;
+                belegtLast.push({ l: lx, b, y: ly });
+                fillTextSub(ctx, text, lx, ly);
             });
             // Einzellasten: Beschriftung neben dem Pfeil über der Gleichlast; liegen zwei Beschriftungen
             // übereinander, rückt die zweite eine Zeile höher
@@ -1205,9 +1795,10 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         // ================= Aufgabe erzeugen und laden =================
         const skizze = responsiveCanvas(document.getElementById('skizze'), () => skizzenHoehe(aufgabe), null);
         const detail = responsiveCanvas(document.getElementById('detail'), W => (aufgabe && istDecke(aufgabe) ? detailPlan(W, aufgabe).H : 240), null);
+        const plan = responsiveCanvas(document.getElementById('plan'), W => (aufgabe && aufgabe.tragsituation ? planLayout(W, aufgabe).H : 640), null);
 
         function neueAufgabe(seed) {
-            const s = seed === undefined ? Math.floor(Math.random() * 932067) : seed;
+            const s = seed === undefined ? Math.floor(Math.random() * CODE_STARTWERTE) : seed;
             aufgabe = erzeugePruefungsaufgabe({ teil: einstellungen.teil, deckenart: einstellungen.deckenart, regel: einstellungen.regel, seed: s });
             zeigeAufgabe();
             fortschritt.save();
@@ -1218,10 +1809,12 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             document.getElementById('deckenart').value = einstellungen.deckenart;
             document.getElementById('regel').value = einstellungen.regel;
             const t = einstellungen.teil;
-            document.getElementById('wahlDecke').classList.toggle('opacity-40', ['komplett', 'lastannahme', 'leff'].indexOf(t) < 0);
-            document.getElementById('deckenart').disabled = ['komplett', 'lastannahme', 'leff'].indexOf(t) < 0;
-            document.getElementById('wahlRegel').classList.toggle('opacity-40', ['komplett', 'leff'].indexOf(t) < 0);
-            document.getElementById('regel').disabled = ['komplett', 'leff'].indexOf(t) < 0;
+            const mitDecke = ['komplett', 'lastannahme', 'leff', 'grundriss'].indexOf(t) >= 0;
+            const mitRegel = ['komplett', 'leff', 'grundriss'].indexOf(t) >= 0;
+            document.getElementById('wahlDecke').classList.toggle('opacity-40', !mitDecke);
+            document.getElementById('deckenart').disabled = !mitDecke;
+            document.getElementById('wahlRegel').classList.toggle('opacity-40', !mitRegel);
+            document.getElementById('regel').disabled = !mitRegel;
             document.getElementById('wichten').value = einstellungen.wichten;
             document.getElementById('wahlWichten').classList.toggle('opacity-40', ['komplett', 'lastannahme'].indexOf(t) < 0);
             document.getElementById('wichten').disabled = ['komplett', 'lastannahme'].indexOf(t) < 0;
@@ -1270,7 +1863,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         fortschritt = initLearningProgress(8, {
             capture: () => {
                 const eingaben = {};
-                document.querySelectorAll('#teilaufgaben input').forEach(i => { eingaben[i.id] = i.value; });
+                document.querySelectorAll('#teilaufgaben input, #teilaufgaben select').forEach(i => { eingaben[i.id] = i.value; });
                 return { einstellungen, code: aufgabe ? aufgabe.code : null, eingaben, sessionLog8 };
             },
             restore: data => {

@@ -788,7 +788,9 @@ function zufallsgenerator(seed) {
 }
 
 // Was geübt wird, aus welcher Decke die Last kommt und wie die wirksame Stützweite bestimmt wird
-const PRUEFUNG_TEILE = ['komplett', 'lastannahme', 'leff', 'auflager', 'schnittgroessen', 'verlauf'];
+// Neue Teile nur hinten anhängen (die Reihenfolge steckt im Aufgabencode). 'grundriss' seit Labor 4.2:
+// damit lesen ältere Codes (Labor 4.0/4.1) eine andere Aufgabe.
+const PRUEFUNG_TEILE = ['komplett', 'lastannahme', 'leff', 'auflager', 'schnittgroessen', 'verlauf', 'grundriss'];
 const PRUEFUNG_DECKEN = ['zufall', 'holz', 'beton'];
 const PRUEFUNG_REGELN = ['auflager', 'faktor'];
 
@@ -796,8 +798,8 @@ const PRUEFUNG_REGELN = ['auflager', 'faktor'];
 // Nur Zeichen, die sich nicht verwechseln lassen (ohne 0, 1, I, O). Ein Tippfehler in einem Zeichen
 // fällt immer auf (ungerade Gewichte im Prüfzeichen).
 const CODE_ZEICHEN = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const CODE_EINSTELLUNGEN = PRUEFUNG_TEILE.length * PRUEFUNG_DECKEN.length * PRUEFUNG_REGELN.length;   // 36
-const CODE_STARTWERTE = Math.floor(Math.pow(32, 5) / CODE_EINSTELLUNGEN);                            // 932 067
+const CODE_EINSTELLUNGEN = PRUEFUNG_TEILE.length * PRUEFUNG_DECKEN.length * PRUEFUNG_REGELN.length;   // 42
+const CODE_STARTWERTE = Math.floor(Math.pow(32, 5) / CODE_EINSTELLUNGEN);                            // 798 915
 
 function codePruefzeichen(werte) {
     return werte.reduce((summe, w, i) => summe + (2 * i + 1) * w, 0) % 32;
@@ -833,7 +835,8 @@ function leseAufgabencode(eingabe) {
 
 // Wirksame Stützweite l_eff [m] aus der lichten Weite l_n und den Auflagertiefen t₁, t₂ [m]:
 //   regel 'auflager': l_eff = l_n + a₁ + a₂ mit a = t / 2 (wie im Unterricht; nach DIN EN 1992-1-1, 5.3.2.2,
-//                     gilt a = min(h / 2; t / 2) – die Aufgaben haben deshalb immer t ≤ h, dann ist beides gleich)
+//                     gilt a = min(h / 2; t / 2) – die Aufgaben „Nur wirksame Stützweite“ haben deshalb immer t ≤ h.
+//                     Aus Grundriss und Schnitt gilt t = Wanddicke, auch bei t > h: Absprache vom 12.12.2026)
 //   regel 'faktor':   l_eff = 1,05 · l_n (vereinfacht, so in manchen Musterlösungen)
 function wirksameStuetzweite(ln, t1, t2, regel) {
     if (regel === 'faktor') return { regel, ln, leff: 1.05 * ln };
@@ -845,7 +848,10 @@ function wirksameStuetzweite(ln, t1, t2, regel) {
 // (Stahlbetondecke auf einem Unterzug, Last je Unterzug über die Einzugsbreite, ohne Eigengewicht des Unterzugs).
 // Schichten von oben nach unten mit Dicke d in cm; lage 'zwischen' = im Gefach zwischen den Balken.
 // Rückgabe mit der Lastannahme aus berechneDeckenlast (Dicken dort in m).
-function erzeugeDeckenaufgabe(rnd, art) {
+// optionen.breiteMax: größte Einzugsbreite des Unterzugs in m (Standard 5; im Grundriss 3,5, damit der Raum
+// mit der Tiefe 2 · b noch gut auf den Bildschirm passt). Verbraucht gleich viele Zufallszahlen.
+function erzeugeDeckenaufgabe(rnd, art, optionen) {
+    const breiteMax = optionen && optionen.breiteMax ? optionen.breiteMax : 5;
     const stufe = (min, max, schritt) => Math.round((min + rnd() * (max - min)) / schritt) * schritt;
     const wahl = liste => liste[Math.floor(rnd() * liste.length)];
     const r2 = x => Math.round(x * 100) / 100;
@@ -875,7 +881,7 @@ function erzeugeDeckenaufgabe(rnd, art) {
         schichten.push(schicht(wahl(['mineralwolle', 'eps']), stufe(2, 5, 1)));
         schichten.push(schicht('stahlbeton', stufe(16, 26, 2)));
         if (rnd() < 0.6) schichten.push(schicht('kalkzementputz', stufe(1, 2, 0.5)));
-        breite = r2(stufe(2.5, 5, 0.25));
+        breite = r2(stufe(2.5, breiteMax, 0.25));
         unterzug = { b: wahl([24, 30]), h: wahl([40, 45, 50, 55, 60]) };
         nutzungen = ['A2', 'A3', 'B1', 'C1', 'D1'];
     }
@@ -904,12 +910,75 @@ function erzeugeStuetzweite(rnd, art, h) {
     return { ln, t1: t1 / 100, t2: t2 / 100 };
 }
 
+// Tragsituation aus Grundriss und Schnitt (Modul 8): ein Raum mit der Decke Pos. 1. Die Balken bzw. der Unterzug
+// spannen in x-Richtung zwischen zwei Wänden quer dazu; Wände parallel zur Spannrichtung tragen nicht.
+// Maße nach der Maßordnung im Hochbau (DIN 4172, Baurichtmaß 12,5 cm): lichte Weiten n · 12,5 cm + 1 cm (z. B. 4,01 m),
+// Wanddicken 36,5 / 24 / 17,5 cm (n · 12,5 cm − 1 cm) und 30 cm, Balkonüberstand n · 12,5 cm (1,25 bis 2,00 m).
+// Tragsysteme: TRAGSYSTEME. Ein Kragarm ist ein Balkon über eine Außenwand hinaus: Überstand ü ab Außenkante Wand,
+// rechnerische Kragarmlänge l_K = ü + t / 2 ab Wandmitte (vgl. DIN EN 1992-1-1, 5.3.2.2: Kragarm l_eff = l_n + a;
+// Absprache 12.12.2026). Feld: wirksameStuetzweite mit den Wanddicken als Auflagertiefen.
+// optionen: { art: 'holz' | 'beton', regel, system (sonst zufällig), raumtiefe (lichte Tiefe in y in m, sonst zufällig) }
+// Rückgabe: { system, segmente (von links nach rechts: { art: 'wand', t, aussen } oder { art: 'raum', l, pos }),
+//            lager: [Index linke, rechte tragende Wand], ueberstand: { links, rechts } (0 = kein Balkon),
+//            lK: { links, rechts }, ln, t1, t2, stuetzweite, tAussen, raumtiefe }
+const TRAGSYSTEME = [
+    { id: 'einfeld', name: 'Einfeldträger' },
+    { id: 'kragarm-links', name: 'Einfeldträger mit Kragarm links' },
+    { id: 'kragarm-rechts', name: 'Einfeldträger mit Kragarm rechts' },
+    { id: 'kragarm-beide', name: 'Einfeldträger mit Kragarmen an beiden Enden' }
+];
+
+function erzeugeTragsituation(rnd, optionen) {
+    const { art, regel } = optionen;
+    const wahl = liste => liste[Math.floor(rnd() * liste.length)];
+    // n · 12,5 cm + 1 cm in m, n ganzzahlig zwischen nMin und nMax
+    const raster = (nMin, nMax) => Math.round(((nMin + Math.floor(rnd() * (nMax - nMin + 1))) * 12.5 + 1) * 10) / 1000;
+    const holz = art === 'holz';
+    const z = rnd();
+    const system = optionen.system || (z < 0.3 ? 'einfeld' : z < 0.525 ? 'kragarm-links' : z < 0.75 ? 'kragarm-rechts' : 'kragarm-beide');
+    const kragL = system === 'kragarm-links' || system === 'kragarm-beide';
+    const kragR = system === 'kragarm-rechts' || system === 'kragarm-beide';
+    const tA = wahl([0.365, 0.3, 0.24]);                       // Außenwände (alle gleich dick)
+    const tI = wahl([0.24, 0.175]);                            // tragende Innenwand
+    const ln = holz ? raster(28, 40) : raster(32, 48);         // Holzbalken 3,51–5,01 m, Unterzug 4,01–6,01 m
+    const raumtiefe = optionen.raumtiefe || (holz ? raster(28, 36) : raster(40, 56));
+    // Innenwand als Auflager nur auf einer Seite ohne Kragarm; dahinter ein zweiter Raum
+    let innen = null;
+    if (system === 'einfeld') { if (rnd() < 0.5) innen = rnd() < 0.5 ? 'links' : 'rechts'; }
+    else if (system !== 'kragarm-beide' && rnd() < 0.5) innen = kragL ? 'rechts' : 'links';
+    const l2 = raster(20, 32);                                 // zweiter Raum 2,51–4,01 m
+    const balkon = () => wahl([1.25, 1.5, 1.75, 2].filter(u => u <= 0.45 * ln));
+    const ueberstand = { links: kragL ? balkon() : 0, rechts: kragR ? balkon() : 0 };
+    const wand = (t, aussen) => ({ art: 'wand', t, aussen });
+    let segmente, lager;
+    if (innen === 'links') {
+        segmente = [wand(tA, true), { art: 'raum', l: l2, pos: 2 }, wand(tI, false), { art: 'raum', l: ln, pos: 1 }, wand(tA, true)];
+        lager = [2, 4];
+    } else if (innen === 'rechts') {
+        segmente = [wand(tA, true), { art: 'raum', l: ln, pos: 1 }, wand(tI, false), { art: 'raum', l: l2, pos: 2 }, wand(tA, true)];
+        lager = [0, 2];
+    } else {
+        segmente = [wand(tA, true), { art: 'raum', l: ln, pos: 1 }, wand(tA, true)];
+        lager = [0, 2];
+    }
+    const t1 = segmente[lager[0]].t, t2 = segmente[lager[1]].t;
+    const stuetzweite = Object.assign(wirksameStuetzweite(ln, t1, t2, regel), { t1, t2 });
+    const lK = {
+        links: kragL ? ueberstand.links + tA / 2 : 0,
+        rechts: kragR ? ueberstand.rechts + tA / 2 : 0
+    };
+    return { system, segmente, lager, ueberstand, lK, ln, t1, t2, stuetzweite, tAussen: tA, raumtiefe };
+}
+
 // Prüfungsaufgabe aus den Einstellungen { teil, deckenart, regel, seed } (siehe PRUEFUNG_TEILE …).
 // Gleiche Einstellungen → gleiche Aufgabe (Code zum Teilen). Lasten des Trägers sind Bemessungswerte.
-// Rückgabe: { teil, deckenart, regel, seed, code, decke?, stuetzweite?, system?, loesung }
-//   system:  { L, L_kl, L_kr, pointLoads, udls, typ } wie bei erzeugeTraegerAufgabe
-//   loesung: je nach Teil gk, qk [kN/m²], gd, qd, Ed [kN/m], leff [m], A, B, V (= |V|max) [kN], x0 [m],
-//            MF, MA, MB [kNm]
+// Rückgabe: { teil, deckenart, regel, seed, code, decke?, bauteil?, tragsituation?, balkon?, stuetzweite?, system?, loesung }
+//   tragsituation (Teile 'komplett' und 'grundriss'): aus erzeugeTragsituation, für Grundriss und Schnitt
+//   balkon (komplette Aufgabe mit Kragarm): Nutzlast Kategorie Z; der Balkon hat vereinfacht denselben Aufbau
+//            (also dasselbe g_k) wie die Decke. Die Lasten liegen voll auf Feld und Kragarm (keine feldweise Anordnung).
+//   system:  { L, L_kl, L_kr, pointLoads, udls, typ } wie bei erzeugeTraegerAufgabe; udls mit art 'feld' oder 'balkon'
+//   loesung: je nach Teil gk, qk, qkBalkon [kN/m²], gd, qd, Ed, qdBalkon, EdBalkon [kN/m], system (id aus TRAGSYSTEME),
+//            leff, lKl, lKr [m], A, B, V (= |V|max) [kN], x0 [m], MF, MA, MB [kNm]
 function erzeugePruefungsaufgabe(einstellungen) {
     const { teil, regel, seed } = einstellungen;
     const deckenart = einstellungen.deckenart || 'zufall';
@@ -931,11 +1000,11 @@ function erzeugePruefungsaufgabe(einstellungen) {
     };
 
     if (teil === 'komplett' || teil === 'lastannahme') {
-        const decke = erzeugeDeckenaufgabe(rnd, art);
+        const decke = erzeugeDeckenaufgabe(rnd, art, teil === 'komplett' ? { breiteMax: 3.5 } : undefined);
         aufgabe.decke = decke;
         Object.assign(loesung, { gk: decke.last.gk, qk: decke.last.qk, gd: decke.last.gdStrecke, qd: decke.last.qdStrecke });
     }
-    if (teil === 'komplett' || teil === 'leff') {
+    if (teil === 'leff') {
         const h = art === 'holz'
             ? (aufgabe.decke ? aufgabe.decke.balken.h : [18, 20, 22, 24, 26][Math.floor(rnd() * 5)])
             : (aufgabe.decke ? aufgabe.decke.unterzug.h : [40, 45, 50, 55, 60][Math.floor(rnd() * 5)]);
@@ -947,11 +1016,58 @@ function erzeugePruefungsaufgabe(einstellungen) {
         Object.assign(aufgabe.stuetzweite, { t1: sw.t1, t2: sw.t2 });
         loesung.leff = aufgabe.stuetzweite.leff;
     }
+    // Tragsituation in loesung übernehmen: Tragsystem, l_eff und Kragarmlängen
+    const tragsituationLoesung = ts => {
+        aufgabe.tragsituation = ts;
+        aufgabe.stuetzweite = ts.stuetzweite;
+        Object.assign(loesung, { system: ts.system, leff: ts.stuetzweite.leff });
+        if (ts.lK.links > 0) loesung.lKl = ts.lK.links;
+        if (ts.lK.rechts > 0) loesung.lKr = ts.lK.rechts;
+    };
+    if (teil === 'grundriss') {
+        const wahl = liste => liste[Math.floor(rnd() * liste.length)];
+        aufgabe.bauteil = art === 'holz'
+            ? { art, b: wahl([8, 10, 12, 14]), h: wahl([18, 20, 22, 24, 26]), e: wahl([50, 62.5, 70, 80]) }
+            : { art, b: wahl([24, 30]), h: wahl([40, 45, 50, 55, 60]) };
+        tragsituationLoesung(erzeugeTragsituation(rnd, { art, regel }));
+    }
     if (teil === 'komplett') {
-        const L = aufgabe.stuetzweite.leff;
+        const decke = aufgabe.decke;
         loesung.Ed = loesung.gd + loesung.qd;
-        aufgabe.system = { typ: 'gleichlast', L, L_kl: 0, L_kr: 0, pointLoads: [], udls: [{ q: loesung.Ed, start: 0, end: L }] };
-        aufgabe.traeger = traegerLoesung(aufgabe.system);
+        // Balkon: Nutzlast Kategorie Z, kein Trennwandzuschlag; g_d wie in der Decke
+        const z = NUTZLASTEN.find(n => n.kat === 'Z');
+        const e = decke.last.einzugsbreite;
+        const qdBalkon = TEILSICHERHEIT.Q * z.qk * e;
+        const EdBalkon = loesung.gd + qdBalkon;
+        const raumtiefe = art === 'holz' ? undefined : 2 * decke.breite;   // Unterzug in Raummitte: b ≈ halbe Raumtiefe
+        const systemFuer = ts => {
+            const L = ts.stuetzweite.leff, L_kl = ts.lK.links, L_kr = ts.lK.rechts;
+            const udls = [];
+            if (L_kl > 0) udls.push({ q: EdBalkon, start: -L_kl, end: 0, art: 'balkon' });
+            udls.push({ q: loesung.Ed, start: 0, end: L, art: 'feld' });
+            if (L_kr > 0) udls.push({ q: EdBalkon, start: L, end: L + L_kr, art: 'balkon' });
+            return { typ: ts.system === 'einfeld' ? 'gleichlast' : 'kragarm', L, L_kl, L_kr, pointLoads: [], udls };
+        };
+        // Nur Aufgaben mit A, B > 0 und einem Feldmoment > 0 bei V = 0 (sonst neu würfeln, zuletzt Einfeldträger)
+        let ts = null, system = null;
+        for (let versuch = 0; versuch < 30 && !system; versuch++) {
+            const kandidat = erzeugeTragsituation(rnd, { art, regel, raumtiefe });
+            const sys = systemFuer(kandidat);
+            const tr = berechneTraeger(sys);
+            const feld = feldmomentBeiVNull(tr, sys.L);
+            if (tr.A > 0 && tr.B > 0 && feld && feld.M > 0) { ts = kandidat; system = sys; }
+        }
+        if (!system) {
+            ts = erzeugeTragsituation(rnd, { art, regel, raumtiefe, system: 'einfeld' });
+            system = systemFuer(ts);
+        }
+        tragsituationLoesung(ts);
+        if (ts.system !== 'einfeld') {
+            aufgabe.balkon = { nutzung: z, qk: z.qk, qd: qdBalkon, Ed: EdBalkon };
+            Object.assign(loesung, { qkBalkon: z.qk, qdBalkon, EdBalkon });
+        }
+        aufgabe.system = system;
+        aufgabe.traeger = traegerLoesung(system);
     }
     if (teil === 'auflager' || teil === 'schnittgroessen' || teil === 'verlauf') {
         const t = erzeugeTraegerAufgabe(rnd);
@@ -986,6 +1102,9 @@ if (typeof module !== 'undefined' && module.exports) {
         leseAufgabencode,
         wirksameStuetzweite,
         erzeugeDeckenaufgabe,
+        erzeugeTragsituation,
+        TRAGSYSTEME,
+        CODE_STARTWERTE,
         erzeugeStuetzweite,
         erzeugePruefungsaufgabe,
         LAST_BAUSTOFFE,

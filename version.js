@@ -12,7 +12,7 @@
 // Datum im Format JJJJ-MM-TT.
 // ==========================================================================
 const LABOR_VERSION = {
-    version: '4.1',
+    version: '4.2',
     stand: '2026-12-12',
     module: {
         1: { version: '1.13', stand: '2026-12-09' },   // Kräfteaddition & Vektoren
@@ -22,7 +22,7 @@ const LABOR_VERSION = {
         5: { version: '1.14', stand: '2026-12-09' },   // Diagramme zuordnen, bis Labor 2.2 Modul 4
         6: { version: '1.14', stand: '2026-12-09' },   // Spannungsnachweis, bis Labor 2.2 Modul 5
         7: { version: '1.7',  stand: '2026-12-09' },   // Durchlaufträger (Selbstlernmodul), bis Labor 2.2 Modul 6
-        8: { version: '1.1',  stand: '2026-12-12' }    // Prüfungsaufgaben (Aufgabengenerator), neu in Labor 4.0
+        8: { version: '1.2',  stand: '2026-12-12' }    // Prüfungsaufgaben (Aufgabengenerator), neu in Labor 4.0
     }
 };
 
