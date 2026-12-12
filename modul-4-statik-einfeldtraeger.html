@@ -285,7 +285,7 @@
     </div>
 
     <script src="labor.js?v=bdef31ccdf"></script>
-    <script src="version.js?v=4.1"></script>
+    <script src="version.js?v=4.2"></script>
     <script src="statik-core.js?v=d664e024b4"></script>
     <script>
         const canvas = document.getElementById('statikCanvas');
@@ -1569,7 +1569,7 @@
             ctx.moveTo(getPixelX(-L_kl), qDiagramY);
             for (const x of diagrammX) {
                 const s = getSchnittgroessen(x);
-                ctx.lineTo(getPixelX(x), qDiagramY - s.Q * qScaleFactor);
+                ctx.lineTo(getPixelX(x), qDiagramY + s.Q * qScaleFactor);
             }
             ctx.lineTo(getPixelX(L + L_kr), qDiagramY);
             ctx.stroke();
@@ -1579,27 +1579,28 @@
             ctx.beginPath();
             ctx.moveTo(getPixelX(-L_kl), qDiagramY);
             for (const x of diagrammX) {
-                ctx.lineTo(getPixelX(x), qDiagramY - getSchnittgroessen(x).Q * qScaleFactor);
+                ctx.lineTo(getPixelX(x), qDiagramY + getSchnittgroessen(x).Q * qScaleFactor);
             }
             ctx.lineTo(getPixelX(L + L_kr), qDiagramY);
             ctx.closePath();
             ctx.fill();
 
             // Werte an der Querkraftlinie: an jedem Sprung (Auflager, Einzellast) links und rechts davon,
-            // an Knicken (Rand einer Streckenlast) der Wert selbst – oberhalb positiver, unterhalb negativer Werte
+            // an Knicken (Rand einer Streckenlast) der Wert selbst – unterhalb positiver, oberhalb negativer Werte
+            // (positive Querkraft wird wie das Moment nach unten aufgetragen)
             if (zeigeWerte) {
                 belege(Math.max(10, paddingX - 40), qDiagramY - 136, 200, 20);   // Titel freihalten
                 const d = 1e-7;
-                const linieV = x => qDiagramY - getSchnittgroessen(x).Q * qScaleFactor;
+                const linieV = x => qDiagramY + getSchnittgroessen(x).Q * qScaleFactor;
                 ctx.fillStyle = '#075985';
                 wertStellen.forEach(x => {
                     const vl = x > -L_kl ? getSchnittgroessen(x - d).Q : 0;
                     const vr = x < L + L_kr ? getSchnittgroessen(x + d).Q : 0;
                     if (Math.abs(vl - vr) > 1e-6) {
-                        if (Math.abs(vl) > 1e-6) wertAnLinie(fmt(vl, 2), x, 'right', linieV, vl >= 0);
-                        if (Math.abs(vr) > 1e-6) wertAnLinie(fmt(vr, 2), x, 'left', linieV, vr >= 0);
+                        if (Math.abs(vl) > 1e-6) wertAnLinie(fmt(vl, 2), x, 'right', linieV, vl < 0);
+                        if (Math.abs(vr) > 1e-6) wertAnLinie(fmt(vr, 2), x, 'left', linieV, vr < 0);
                     } else if (Math.abs(vl) > 1e-6) {
-                        wertAnLinie(fmt(vl, 2), x, 'center', linieV, vl >= 0);
+                        wertAnLinie(fmt(vl, 2), x, 'center', linieV, vl < 0);
                     }
                 });
             }
@@ -1738,7 +1739,7 @@
                 // Schnittpunkte hervorheben
                 ctx.fillStyle = '#0284c7'; // Q-Schnittpunkt
                 ctx.beginPath();
-                ctx.arc(sPixelX, qDiagramY - values.Q * qScaleFactor, 6, 0, Math.PI * 2);
+                ctx.arc(sPixelX, qDiagramY + values.Q * qScaleFactor, 6, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.fillStyle = '#ea580c'; // M-Schnittpunkt
