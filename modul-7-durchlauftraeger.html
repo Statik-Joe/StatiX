@@ -205,7 +205,7 @@
                     </ul>
                     <figure class="dlt-figur">
                         <div><canvas id="beispielCanvas" width="900" height="580" data-responsive="1" role="img" aria-label="Zweifeldträger mit Gleichlast: Querkraftverlauf und Biegemomentenverlauf. Querkraft-Nullpunkte bei 0,375 L vom Endauflager, Momentennullpunkte bei 0,75 L, Stützmoment über B negativ."></canvas></div>
-                        <figcaption>Positive Momente werden wie in Modul 4 nach unten (Zugseite) aufgetragen, das negative Stützmoment also nach oben. Gestrichelt: Querkraft-Nullpunkte (dort liegt max M<sub>F</sub>) und Momentennullpunkte.</figcaption>
+                        <figcaption>Querkraft und Moment werden wie in Modul 4 mit positiven Werten nach unten aufgetragen (M auf der Zugseite), das negative Stützmoment liegt also oben. Gestrichelt: Querkraft-Nullpunkte (dort liegt max M<sub>F</sub>) und Momentennullpunkte.</figcaption>
                     </figure>
 
                     <h4 class="font-bold text-slate-800 pt-2">Am Beispiel nachgerechnet</h4>
@@ -419,7 +419,7 @@
     </div>
 
     <script src="labor.js?v=bdef31ccdf"></script>
-    <script src="version.js?v=4.1"></script>
+    <script src="version.js?v=4.2"></script>
     <script src="statik-core.js?v=d664e024b4"></script>
     <script>
         const AUFLAGER = ['A', 'B', 'C', 'D', 'E'];
@@ -644,7 +644,7 @@
             const werte = xs.map(x => dlt.schnitt(x));
             const maxQ = Math.max(1e-6, ...werte.map(w => Math.abs(w.Q)));
             const maxM = Math.max(1e-6, ...werte.map(w => Math.abs(w.M)));
-            const qy = Q => qY - (Q / maxQ) * amp;          // Q positiv nach oben
+            const qy = Q => qY + (Q / maxQ) * amp;          // V positiv nach unten (wie M)
             const my = M => mY + (M / maxM) * amp;          // M positiv nach unten (Zugseite)
 
             function kurve(yFn, wert, farbe) {
@@ -879,7 +879,7 @@
             ctx.beginPath(); ctx.moveTo(px(0), qY); ctx.lineTo(px(2 * L), qY); ctx.stroke();
             const xs = diagrammStellen(bspZweifeld, 0, 2 * L, L / 100);
             ctx.beginPath(); ctx.moveTo(px(0), qY);
-            xs.forEach(x => ctx.lineTo(px(x), qY - bspZweifeld.schnitt(x).Q / maxQ * amp));
+            xs.forEach(x => ctx.lineTo(px(x), qY + bspZweifeld.schnitt(x).Q / maxQ * amp));
             ctx.lineTo(px(2 * L), qY); ctx.closePath();
             ctx.fillStyle = FARBE.Q + '1a'; ctx.fill();
             ctx.strokeStyle = FARBE.Q; ctx.lineWidth = 2; ctx.stroke();

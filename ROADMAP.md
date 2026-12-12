@@ -51,6 +51,7 @@ Reihenfolge nach Absprache vom 09.12.2026: Prüfungsrelevantes zuerst.
 - [ ] **5 · Typische Fehler gezielt zurückmelden** – statt nur ❌ ein Hinweis wie „A und B vertauscht?“, „N statt kN?“, „Vorzeichen?“ oder „q · L statt q · L² / 8?“ in allen Übungen (Modul 3 erkennt schon „Dicke in cm statt m“)
 - [ ] **Zusammengesetzte Querschnitte** – Schwerpunkt, Trägheitsmoment I und Widerstandsmoment W für T- und U-Profile
 - [ ] **Schwierigkeitsstufen in Modul 5** – von leicht bis schwer
+- [ ] **Modul 8: Querkraft positiv nach unten zeichnen** – wie in Modul 4, 5 und 7 seit Labor 4.2 (V-Fläche spiegeln, Beschriftung an der V-Linie anpassen); zurückgestellt, weil an Modul 8 parallel gearbeitet wird
 
 ### Optional (nicht prüfungsrelevant)
 
@@ -63,6 +64,7 @@ Reihenfolge nach Absprache vom 09.12.2026: Prüfungsrelevantes zuerst.
 
 ## Erledigt
 
+- [x] **Querkraft positiv nach unten** – V wird wie M mit positiven Werten nach unten aufgetragen, damit „plus“ in beiden Diagrammen auf derselben Seite liegt (Absprache 12.12.2026); Modul 5 ohne den Schalter für die andere V-Konvention, dafür ein kurzer Hinweis über den Aufgaben; Modul 8 folgt – Modul 4 Version 1.22, Modul 5 Version 1.15, Modul 7 Version 1.8 / Labor 4.2
 - [x] **Modul 8: Detail des Deckenaufbaus** – bei „Komplette Aufgabe“ und „Nur Lastannahme“ steht über der Schichttabelle eine Detailzeichnung (Schnitt, nicht maßstäblich): Schichten von oben nach unten mit Baustoff und Dicke, Bruchlinien am Ausschnittrand; Holzbalkendecke mit zwei Balken (b/h), Schichten im Gefach und Achsabstand e. Auf dem Handy bei der Holzbalkendecke Beschriftung als Legende unter dem Schnitt. Farben und Schraffuren wie in Modul 3 (`schichtFlaeche` jetzt gemeinsam in `labor.js`). Dazu der Schalter „Wichten γ der Schichten“: in der Aufgabe angeben oder selbst nachschlagen wie in der Prüfung (dann ohne γ in Tabelle und Aufgabentext; Wichten-Tabelle unter „📖 Tabellen“, Hinweis „knapp daneben“ bei g_k, Vermerk im Protokoll; ändert nur die Anzeige, nicht den Aufgabencode) – Modul 8 Version 1.1, Modul 3 Version 1.6 / Labor 4.1
 - [x] **Bedienung und Rechenwege (Durchsicht Dezember 2026)** – Modul 4: Ergebnisse oben neben der Zeichnung, Rechenweg mit eingesetzten Zahlen (Lasten, ΣM um A und B, Kontrolle ΣF<sub>z</sub>, V(x) und x₀, Feldmoment aus den Anteilen, Stützmomente), Werte an der V- und M-Linie (Sprünge, Knicke, unter den Lasten) ohne Überlappung, Lehrkraftwerkzeuge eingeklappt, Arbeitsblatt ohne Lösung mit leeren Achsen und Hilfslinien zum Selbsteinzeichnen; Modul 1: Rechenweg mit eingesetzten Werten; Modul 1, 2, 3, 6 und 7: einheitlicher Übungsablauf („Neue Aufgabe“ startet die Übung, „Prüfen“ bis zur nächsten Aufgabe gesperrt); Startseite und Modul 3 beschreiben Modul 6 mit dem Eurocode-Nachweis – Labor 3.13
 - [x] **Modul 4: Sonde verdeckt die Linien nicht mehr** – statt des schwebenden Fensters an der Maus stehen x, V und M als kleine Schilder über den Diagrammen (in der Titelzeile, auf dem Handy eine Zeile darunter); der Hinweis zum Zusammenhang V ↔ M steht unter der Zeichnung; verlässt die Maus die Zeichnung, verschwindet die Sonde – Modul 4 Version 1.20 / Labor 3.12
