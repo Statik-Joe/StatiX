@@ -195,7 +195,7 @@
     </div>
 
     <script src="labor.js?v=bdef31ccdf"></script>
-    <script src="version.js?v=4.2"></script>
+    <script src="version.js?v=4.3"></script>
     <script src="statik-core.js?v=787314c112"></script>
     <script>
         // ================= Einstellungen und Zustand =================
@@ -1744,7 +1744,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 const ws = werte.map(w => w.s[feldName]);
                 const maxPos = Math.max(0, ...ws), maxNeg = Math.max(0, ...ws.map(v => -v));
                 const summe = Math.max(maxPos + maxNeg, 1e-9);
-                // V: positiv nach oben; M: positiv nach unten (Zugseite)
+                // V und M: positive Werte nach unten (M auf der Zugseite)
                 const anteilOben = nachUnten ? maxNeg / summe : maxPos / summe;
                 const nullY = oben + 14 + (hoehe - 14) * (summe > 1e-6 ? anteilOben : 0.5);
                 const k = (hoehe - 14) / summe;
@@ -1762,7 +1762,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 return { py, nullY };
             }
             const hoeheV = 130, hoeheM = 140;
-            const v = diagramm('Querkraft V in kN', 'Q', VERLAUF_OBEN, hoeheV, FARBE.V, false);
+            const v = diagramm('Querkraft V in kN', 'Q', VERLAUF_OBEN, hoeheV, FARBE.V, true);
             const m = diagramm('Moment M in kNm', 'M', VERLAUF_OBEN + hoeheV + 52, hoeheM, FARBE.M, true);
             // markante Stellen
             const d = 1e-7;
@@ -1775,8 +1775,8 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 const rechts = x + d <= xmax ? tr.schnitt(x + d).Q : null;
                 const konstant = links !== null && vorher !== null && Math.abs(links - vorher) < 0.005;
                 vorher = rechts;
-                if (links !== null && Math.abs(links) > 0.005 && !konstant) wert(f2(links), px(x) - 3, v.py(links), FARBE.V, links > 0, 'right');
-                if (rechts !== null && Math.abs(rechts) > 0.005 && (links === null || Math.abs(rechts - links) > 0.005)) wert(f2(rechts), px(x) + 3, v.py(rechts), FARBE.V, rechts > 0, 'left');
+                if (links !== null && Math.abs(links) > 0.005 && !konstant) wert(f2(links), px(x) - 3, v.py(links), FARBE.V, links < 0, 'right');
+                if (rechts !== null && Math.abs(rechts) > 0.005 && (links === null || Math.abs(rechts - links) > 0.005)) wert(f2(rechts), px(x) + 3, v.py(rechts), FARBE.V, rechts < 0, 'left');
                 const M = tr.schnitt(x).M;
                 if (Math.abs(M) > 0.005) wert(f2(M), px(x), m.py(M), FARBE.M, M < 0, 'center');
             });
@@ -1787,7 +1787,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
                 ctx.setLineDash([4, 4]); ctx.strokeStyle = '#a21caf'; ctx.lineWidth = 1.2;
                 ctx.beginPath(); ctx.moveTo(x0, v.nullY - 4); ctx.lineTo(x0, m.py(L.MF)); ctx.stroke(); ctx.setLineDash([]);
                 ctx.fillStyle = '#a21caf'; ctx.beginPath(); ctx.arc(x0, m.py(L.MF), 4, 0, Math.PI * 2); ctx.fill();
-                wert(`x₀ = ${f2(L.x0)} m`, x0 + 4, v.nullY, '#a21caf', true, 'left');
+                wert(`x₀ = ${f2(L.x0)} m`, x0 + 4, v.nullY, '#a21caf', false, 'left');
                 wert(`max M = ${f2(L.MF)}`, x0, m.py(L.MF) + 4, FARBE.M, false, 'center');
             }
         }
