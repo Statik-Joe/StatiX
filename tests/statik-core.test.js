@@ -46,6 +46,9 @@ const {
     wirksameStuetzweite,
     erzeugeDeckenaufgabe,
     erzeugePruefungsaufgabe,
+    erzeugeTragsituation,
+    TRAGSYSTEME,
+    CODE_STARTWERTE,
     winkelAusKomponenten
 } = require('../statik-core.js');
 
@@ -864,7 +867,7 @@ test('Zufallsgenerator mit Startwert: gleiche Folge bei gleichem Startwert, Wert
 test('Aufgabencode: alle Einstellungen und Startwerte kommen unverändert zurück, Tippfehler fallen auf', () => {
     const rnd = zufallsgenerator(5);
     for (const teil of PRUEFUNG_TEILE) for (const deckenart of PRUEFUNG_DECKEN) for (const regel of PRUEFUNG_REGELN) {
-        for (const seed of [0, 1, 931, 932066, Math.floor(rnd() * 932067)]) {
+        for (const seed of [0, 1, 931, CODE_STARTWERTE - 1, Math.floor(rnd() * CODE_STARTWERTE)]) {
             const code = aufgabencode({ teil, deckenart, regel, seed });
             assert.match(code, /^[2-9A-HJ-NP-Z]{3}-[2-9A-HJ-NP-Z]{3}$/);
             assert.deepEqual(leseAufgabencode(code), { teil, deckenart, regel, seed });
@@ -880,6 +883,10 @@ test('Aufgabencode: alle Einstellungen und Startwerte kommen unverändert zurüc
     assert.equal(leseAufgabencode(''), null);
     assert.equal(leseAufgabencode('ABC-DE'), null);
     assert.equal(leseAufgabencode('ABC-DE0'), null);
+    // sieben Teile, drei Decken, zwei Regeln: 42 Einstellungen; Startwerte füllen die 5 Zeichen fast ganz
+    assert.equal(PRUEFUNG_TEILE.length, 7);
+    assert.equal(PRUEFUNG_TEILE[6], 'grundriss');
+    assert.equal(CODE_STARTWERTE, Math.floor(Math.pow(32, 5) / 42));
 });
 
 test('Wirksame Stützweite: l_eff = l_n + t₁/2 + t₂/2 bzw. 1,05 · l_n', () => {
@@ -909,18 +916,18 @@ test('Deckenaufgabe: Last wie im Rechenkern, Schichten im Gefach nicht dicker al
 
 test('Prüfungsaufgabe: gleicher Code → gleiche Aufgabe; komplette Aufgabe rechnet q · l / 2 und q · l² / 8', () => {
     for (let seed = 0; seed < 300; seed++) {
-        const einst = { teil: PRUEFUNG_TEILE[seed % 6], deckenart: PRUEFUNG_DECKEN[seed % 3], regel: PRUEFUNG_REGELN[seed % 2], seed: seed * 3011 };
+        const einst = { teil: PRUEFUNG_TEILE[seed % 7], deckenart: PRUEFUNG_DECKEN[seed % 3], regel: PRUEFUNG_REGELN[seed % 2], seed: seed * 2011 };
         const a = erzeugePruefungsaufgabe(einst);
         const b = erzeugePruefungsaufgabe(leseAufgabencode(a.code));
         assert.equal(JSON.stringify(a.loesung), JSON.stringify(b.loesung));
-        Object.values(a.loesung).forEach(w => assert.ok(Number.isFinite(w)));
-        if (a.stuetzweite && a.regel === 'auflager') {
+        Object.entries(a.loesung).forEach(([k, w]) => assert.ok(k === 'system' ? TRAGSYSTEME.some(t => t.id === w) : Number.isFinite(w), k));
+        if (a.teil === 'leff' && a.regel === 'auflager') {
             const h = a.decke ? (a.art === 'holz' ? a.decke.balken.h : a.decke.unterzug.h) : a.bauteil.h;
             assert.ok(a.stuetzweite.t1 * 100 <= h && a.stuetzweite.t2 * 100 <= h, 'Auflagertiefe ≤ Bauteilhöhe');
             nah(a.loesung.leff, a.stuetzweite.ln + a.stuetzweite.t1 / 2 + a.stuetzweite.t2 / 2, 1e-12);
         }
         if (a.stuetzweite && a.regel === 'faktor') nah(a.loesung.leff, 1.05 * a.stuetzweite.ln, 1e-12);
-        if (a.teil === 'komplett') {
+        if (a.teil === 'komplett' && a.loesung.system === 'einfeld') {
             const { Ed, leff } = a.loesung;
             nah(Ed, a.loesung.gd + a.loesung.qd, 1e-12);
             nah(a.loesung.A, Ed * leff / 2, 1e-9);
@@ -936,3 +943,141 @@ test('Prüfungsaufgabe: gleicher Code → gleiche Aufgabe; komplette Aufgabe rec
         }
     }
 });
+
+// ---------------------------------------------------------------------------------------------------------
+// Tragsituation aus Grundriss und Schnitt (Modul 8, Labor 4.2)
+// Referenzfälle von Hand: Resultierende R = E · l im Schwerpunkt, ΣM um B → A, ΣM um A → B,
+// Stützmoment M = −E_Balkon · l_K² / 2, V direkt rechts von A: V_A = A − E_Balkon · l_K,links,
+// x₀ = V_A / E_d, M_F = M_A + V_A² / (2 · E_d) (Fläche unter der V-Linie von A bis x₀).
+// Die Sollwerte sind unabhängig vom Rechenkern mit exakten Brüchen gerechnet.
+// ---------------------------------------------------------------------------------------------------------
+function kragarmSystem(ln, t1, t2, ueL, ueR, tA, Ed, EdB) {
+    const L = wirksameStuetzweite(ln, t1, t2, 'auflager').leff;
+    const L_kl = ueL ? ueL + tA / 2 : 0, L_kr = ueR ? ueR + tA / 2 : 0;
+    const udls = [];
+    if (L_kl) udls.push({ q: EdB, start: -L_kl, end: 0 });
+    udls.push({ q: Ed, start: 0, end: L });
+    if (L_kr) udls.push({ q: EdB, start: L, end: L + L_kr });
+    return { L, L_kl, L_kr, pointLoads: [], udls };
+}
+function pruefeReferenz(sys, soll) {
+    const tr = berechneTraeger(sys);
+    const xmin = -sys.L_kl, xmax = sys.L + sys.L_kr;
+    const m = momenteEinfeldtraeger(tr, sys.L, xmin, xmax);
+    const rw = rechenwegEinfeldtraeger(sys);
+    nah(sys.L, soll.L, 1e-12);
+    nah(tr.A, soll.A, 1e-9); nah(tr.B, soll.B, 1e-9);
+    nah(rw.A, soll.A, 1e-9); nah(rw.B, soll.B, 1e-9);
+    nah(m.MA, soll.MA, 1e-9); nah(m.MB, soll.MB, 1e-9);
+    nah(rw.MA.M, soll.MA, 1e-9); nah(rw.MB.M, soll.MB, 1e-9);
+    nah(m.feld.x0, soll.x0, 1e-6); nah(m.feld.M, soll.MF, 1e-9);
+    nah(rw.feld.x0, soll.x0, 1e-9); nah(rw.feld.M, soll.MF, 1e-9);
+    nah(Math.abs(extremwerte(tr, xmin, xmax, 0.01).maxQ), soll.Vmax, 1e-6);
+}
+
+test('Kragarm rechts (Balkon): l_n = 4,01 m, t = 36,5 cm, ü = 1,50 m, E_d = 3, E_d,Balkon = 5 kN/m', () => {
+    // L = 4,01 + 0,365/2 + 0,365/2 = 4,375 m; l_K = 1,50 + 0,365/2 = 1,6825 m
+    // A · 4,375 = 13,125 · 2,1875 − 8,4125 · 0,84125 = 21,633921875 → A = 4,94489643 kN
+    // B · 4,375 = 13,125 · 2,1875 + 8,4125 · 5,21625 = 72,592640625 → B = 16,59260357 kN; A + B = 21,5375 ✓
+    const sys = kragarmSystem(4.01, 0.365, 0.365, 0, 1.5, 0.365, 3, 5);
+    nah(sys.L_kr, 1.6825, 1e-12);
+    pruefeReferenz(sys, { L: 4.375, A: 1384571 / 280000, B: 4645929 / 280000, MA: 0, MB: -452929 / 64000,
+        x0: 1384571 / 840000, MF: 1917036854041 / 470400000000, Vmax: 8.4125 });
+});
+
+test('Kragarme an beiden Enden: l_n = 3,76 m, t = 30 cm, ü = 1,25 / 1,50 m, E_d = 4, E_d,Balkon = 6 kN/m', () => {
+    // L = 4,06 m; l_K = 1,40 m bzw. 1,65 m; M_A = −6 · 1,40² / 2 = −5,88 kNm; M_B = −6 · 1,65² / 2 = −8,1675 kNm
+    // A · 4,06 = 8,4 · 4,76 + 16,24 · 2,03 − 9,9 · 0,825 = 64,7837 → A = 15,95657635 kN; B = 18,58342365 kN
+    // V_A = 15,9566 − 8,4 = 7,5566 kN; x₀ = 7,5566 / 4 = 1,8891 m; M_F = −5,88 + 7,5566² / 8 = 1,2577 kNm
+    pruefeReferenz(kragarmSystem(3.76, 0.30, 0.30, 1.25, 1.5, 0.30, 4, 6), { L: 4.06, A: 647837 / 40600, B: 754487 / 40600,
+        MA: -5.88, MB: -8.1675, x0: 306797 / 162400, MF: 16585544809 / 13186880000, Vmax: 9.9 });
+});
+
+test('Kragarm links, rechts Innenwand: l_n = 4,51 m, t = 24 / 17,5 cm, ü = 1,75 m, E_d = 3,5, E_d,Balkon = 6,25 kN/m', () => {
+    // L = 4,51 + 0,12 + 0,0875 = 4,7175 m; l_K = 1,75 + 0,12 = 1,87 m; M_A = −6,25 · 1,87² / 2 = −10,9278125 kNm
+    pruefeReferenz(kragarmSystem(4.51, 0.24, 0.175, 1.75, 0, 0.24, 3.5, 6.25), { L: 4.7175, A: 3953299 / 177600, B: 1054799 / 177600,
+        MA: -34969 / 3200, MB: 0, x0: 1877599 / 621600, MF: 1112600930401 / 220792320000, Vmax: 11.6875 });
+});
+
+test('Tragsituation: Maße nach DIN 4172, l_eff aus den tragenden Wänden, l_K = ü + t/2, Balkon nur an Außenwänden', () => {
+    const rnd = zufallsgenerator(2026);
+    const gesehen = new Set();
+    for (let i = 0; i < 2000; i++) {
+        const art = i % 2 ? 'holz' : 'beton', regel = i % 3 ? 'auflager' : 'faktor';
+        const ts = erzeugeTragsituation(rnd, { art, regel });
+        gesehen.add(ts.system);
+        assert.ok(TRAGSYSTEME.some(t => t.id === ts.system));
+        // lichte Weiten n · 12,5 cm + 1 cm, Wanddicken aus der Liste, Balkon n · 12,5 cm
+        ts.segmente.forEach(sg => {
+            const n = (sg.l * 100 - 1) / 12.5;
+            if (sg.art === 'raum') assert.ok(Math.abs(n - Math.round(n)) < 1e-9, `lichte Weite ${sg.l}`);
+            else assert.ok((sg.aussen ? [0.365, 0.3, 0.24] : [0.24, 0.175]).includes(sg.t), `Wand ${sg.t}`);
+        });
+        assert.ok(ts.segmente[0].aussen && ts.segmente[ts.segmente.length - 1].aussen, 'außen Außenwände');
+        // Pos. 1 liegt zwischen den beiden tragenden Wänden
+        const [i1, i2] = ts.lager;
+        assert.equal(i2 - i1, 2);
+        assert.equal(ts.segmente[i1 + 1].pos, 1);
+        nah(ts.ln, ts.segmente[i1 + 1].l, 0);
+        nah(ts.t1, ts.segmente[i1].t, 0); nah(ts.t2, ts.segmente[i2].t, 0);
+        nah(ts.stuetzweite.leff, regel === 'faktor' ? 1.05 * ts.ln : ts.ln + ts.t1 / 2 + ts.t2 / 2, 1e-12);
+        // Kragarm: nur über eine Außenwand, die Pos. 1 trägt; l_K = ü + t/2
+        const links = ts.system === 'kragarm-links' || ts.system === 'kragarm-beide';
+        const rechts = ts.system === 'kragarm-rechts' || ts.system === 'kragarm-beide';
+        assert.equal(ts.ueberstand.links > 0, links);
+        assert.equal(ts.ueberstand.rechts > 0, rechts);
+        if (links) { assert.equal(i1, 0); nah(ts.lK.links, ts.ueberstand.links + ts.segmente[0].t / 2, 1e-12); }
+        if (rechts) { assert.equal(i2, ts.segmente.length - 1); nah(ts.lK.rechts, ts.ueberstand.rechts + ts.segmente[i2].t / 2, 1e-12); }
+        [ts.ueberstand.links, ts.ueberstand.rechts].filter(u => u > 0).forEach(u => {
+            assert.ok([1.25, 1.5, 1.75, 2].includes(u) && u <= 0.45 * ts.ln, `Überstand ${u}`);
+        });
+    }
+    assert.equal(gesehen.size, 4, 'alle vier Tragsysteme kommen vor');
+});
+
+test('Komplette Aufgabe mit Grundriss: Balkonlast Kategorie Z, Lasten und Schnittgrößen passen zum Tragsystem', () => {
+    let mitKragarm = 0;
+    for (let seed = 0; seed < 600; seed++) {
+        const a = erzeugePruefungsaufgabe({ teil: 'komplett', deckenart: seed % 2 ? 'holz' : 'beton', regel: seed % 3 ? 'auflager' : 'faktor', seed: seed * 977 });
+        const L = a.loesung, ts = a.tragsituation, s = a.system;
+        assert.ok(ts && s, 'Tragsituation und System');
+        assert.equal(L.system, ts.system);
+        nah(s.L, ts.stuetzweite.leff, 1e-12);
+        nah(s.L_kl, ts.lK.links, 1e-12); nah(s.L_kr, ts.lK.rechts, 1e-12);
+        assert.ok(L.A > 0 && L.B > 0 && L.MF > 0, a.code);
+        if (a.art === 'beton') nah(ts.raumtiefe, 2 * a.decke.breite, 1e-12);
+        const e = a.decke.last.einzugsbreite;
+        if (ts.system === 'einfeld') {
+            assert.equal(a.balkon, undefined);
+            assert.equal(L.MA, undefined); assert.equal(L.MB, undefined);
+            continue;
+        }
+        mitKragarm++;
+        nah(L.qkBalkon, 4.0, 1e-12);
+        nah(L.qdBalkon, 1.5 * 4.0 * e, 1e-12);
+        nah(L.EdBalkon, L.gd + L.qdBalkon, 1e-12);
+        // Handformeln wie in den Referenzfällen
+        const lKl = ts.lK.links, lKr = ts.lK.rechts, Ed = L.Ed, EdB = L.EdBalkon;
+        nah(L.A + L.B, Ed * s.L + EdB * (lKl + lKr), 1e-9);
+        if (lKl > 0) nah(L.MA, -EdB * lKl * lKl / 2, 1e-9); else assert.equal(L.MA, undefined);
+        if (lKr > 0) nah(L.MB, -EdB * lKr * lKr / 2, 1e-9); else assert.equal(L.MB, undefined);
+        const VA = L.A - EdB * lKl;
+        nah(L.x0, VA / Ed, 1e-6);
+        nah(L.MF, (lKl > 0 ? L.MA : 0) + VA * VA / (2 * Ed), 1e-9);
+        // V wertet der Rechenkern 10⁻⁷ m neben den Auflagern aus (Abweichung höchstens E_d · 10⁻⁷)
+        nah(L.V, Math.max(EdB * lKl, Math.abs(VA), Math.abs(VA - Ed * s.L), EdB * lKr), 1e-4);
+    }
+    assert.ok(mitKragarm > 300, `Kragarm in ${mitKragarm} von 600 Aufgaben`);
+});
+
+test('Teil „Tragsystem aus Grundriss und Schnitt“: Bauteil, l_eff und Kragarmlängen', () => {
+    for (let seed = 0; seed < 300; seed++) {
+        const a = erzeugePruefungsaufgabe({ teil: 'grundriss', deckenart: PRUEFUNG_DECKEN[seed % 3], regel: PRUEFUNG_REGELN[seed % 2], seed: seed * 1303 });
+        assert.ok(a.bauteil && a.tragsituation && !a.system && !a.decke);
+        assert.ok(a.art === 'holz' ? a.bauteil.e > 0 : a.bauteil.h >= 40);
+        nah(a.loesung.leff, a.tragsituation.stuetzweite.leff, 0);
+        assert.equal(a.loesung.lKl !== undefined, a.tragsituation.ueberstand.links > 0);
+        assert.equal(a.loesung.lKr !== undefined, a.tragsituation.ueberstand.rechts > 0);
+    }
+});
+
