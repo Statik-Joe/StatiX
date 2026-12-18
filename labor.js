@@ -21,7 +21,8 @@ function fmt(value, digits) {
 
 // Canvas-Text mit Tiefstellung zeichnen: "M_{max} = 12,5 kNm" setzt "max" tiefer und kleiner.
 // Berücksichtigt ctx.textAlign (left/start, center, right/end) wie ctx.fillText.
-function fillTextSub(ctx, text, x, y) {
+// umriss (optional, Farbe): heller Rand um die Schrift, damit sie auf Linien und Flächen lesbar bleibt.
+function fillTextSub(ctx, text, x, y, umriss) {
     const parts = [];
     const re = /_\{([^}]*)\}/g;
     let last = 0, m;
@@ -51,7 +52,16 @@ function fillTextSub(ctx, text, x, y) {
     ctx.textAlign = 'left';
     parts.forEach((p, i) => {
         ctx.font = p.sub ? subFont : baseFont;
-        ctx.fillText(p.t, cx, p.sub ? y + size * 0.3 : y);
+        const py = p.sub ? y + size * 0.3 : y;
+        if (umriss) {
+            ctx.save();
+            ctx.strokeStyle = umriss;
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(p.t, cx, py);
+            ctx.restore();
+        }
+        ctx.fillText(p.t, cx, py);
         cx += widths[i];
     });
     ctx.font = baseFont;
@@ -183,29 +193,35 @@ function schichtFlaeche(ctx, id, x, y, w, h) {
 
 // Protokoll der Erfolgskontrolle in einheitlichem Format als Textdatei herunterladen.
 // entries: [{ zeit, aufgabe, details: ['Zeile', ...], richtig, gesamt }]
-function exportProtocol(modulNr, modulTitel, studentName, entries) {
+// optionen (für Projektwerkzeuge ohne Bewertung, Modul 9 und 10): { kopf: 'Projektprotokoll',
+//   eintrag: 'Variante', datei: 'projektprotokoll' } – Einträge ohne gesamt erscheinen ohne „richtig“-Zeile.
+function exportProtocol(modulNr, modulTitel, studentName, entries, optionen = {}) {
     if (!entries.length) return;
+    const kopf = optionen.kopf || 'Erfolgskontrolle';
+    const eintrag = optionen.eintrag || 'Aufgabe';
     const name = studentName.trim() || '—';
-    let text = `Erfolgskontrolle – Modul ${modulNr}: ${modulTitel}\n`;
+    let text = `${kopf} – Modul ${modulNr}: ${modulTitel}\n`;
     text += `Name: ${name}\n`;
     text += `Exportiert am: ${new Date().toLocaleString('de-DE')}\n`;
     text += `${'='.repeat(50)}\n\n`;
     entries.forEach((e, i) => {
-        text += `Aufgabe ${i + 1} (${e.zeit})\n`;
+        text += `${eintrag} ${i + 1} (${e.zeit})\n`;
         text += `  ${e.aufgabe}\n`;
         (e.details || []).forEach(line => { text += `    ${line}\n`; });
-        text += `  Ergebnis: ${e.richtig}/${e.gesamt} richtig\n\n`;
+        text += e.gesamt ? `  Ergebnis: ${e.richtig}/${e.gesamt} richtig\n\n` : '\n';
     });
-    const richtig = entries.reduce((s, e) => s + e.richtig, 0);
-    const gesamt = entries.reduce((s, e) => s + e.gesamt, 0);
+    const richtig = entries.reduce((s, e) => s + (e.richtig || 0), 0);
+    const gesamt = entries.reduce((s, e) => s + (e.gesamt || 0), 0);
     text += `${'='.repeat(50)}\n`;
-    text += `Gesamt: ${entries.length} Aufgabe(n), ${richtig}/${gesamt} richtig (${Math.round(100 * richtig / gesamt)} %)\n`;
+    text += gesamt
+        ? `Gesamt: ${entries.length} ${eintrag}(n), ${richtig}/${gesamt} richtig (${Math.round(100 * richtig / gesamt)} %)\n`
+        : `Gesamt: ${entries.length} ${eintrag}(n)\n`;
 
     const safeName = name !== '—' ? name.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '_') : 'protokoll';
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.download = `erfolgskontrolle_modul${modulNr}_${safeName}.txt`;
+    link.download = `${optionen.datei || 'erfolgskontrolle'}_modul${modulNr}_${safeName}.txt`;
     link.href = url;
     link.click();
     URL.revokeObjectURL(url);

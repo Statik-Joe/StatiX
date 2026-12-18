@@ -54,14 +54,25 @@ Reihenfolge nach Absprache vom 09.12.2026: Prüfungsrelevantes zuerst.
 
 ### Optional (nicht prüfungsrelevant)
 
-- [ ] **Schneelast für Dächer (Modul 3)** – s = μ · s_k nach DIN EN 1991-1-3 mit NA: Schneelastzone, Geländehöhe, Formbeiwert für Flachdach; Übergabe als zusätzliche Streckenlast an Modul 4
+- [ ] **Schneelast für Dächer (Modul 3)** – s = μ · s_k nach DIN EN 1991-1-3 mit NA: Schneelastzone, Geländehöhe, Formbeiwert für Flachdach; Übergabe als zusätzliche Streckenlast an Modul 4 (die Rechnung gibt es seit Labor 5.0 im Rechenkern: `schneelastBoden`, genutzt in Modul 9)
 - [ ] **Bemessung (Modul 6)** – W_erf = M_Ed / f_d berechnen (bzw. M / σ_zul im alten Verfahren) und ein passendes Profil aus einer Tabelle wählen (Holzbalken b × h, IPE/HEA)
+
+### Projekt Fahrradunterstand (Modul 9 und 10): im Tabellenbuch prüfen
+
+- [ ] **Rissbeiwert k_cr beim Schubnachweis** – gerechnet mit 0,67 (Empfehlung DIN EN 1995-1-1, 6.1.7); der deutsche NA nennt k_cr = 2,0 / f_v,k für Vollholz (C24: 0,5) und 2,5 / f_v,k für BSH (0,71)
+- [ ] **Zugfestigkeit f_t,0,k von C24** – 14 N/mm² (DIN EN 338 ältere Fassung) oder 14,5 N/mm² (Fassung 2016); wirkt nur beim abhebenden Wind in Modul 10
+- [ ] **Wichte des Holzes** – Eigengewicht der Pfetten mit 5,0 kN/m³ auf der sicheren Seite, Modul 3 nutzt 4,2 kN/m³ (C24) bzw. 3,7 kN/m³ (GL24h)
+- [ ] **Vereinfachte Windbeiwerte** – Wand c_p,net = 1,3, Stütze c_f = 2,0, Lattung mit Lücken · 0,7, Versperrung „mit Wand“ als φ = 1; Satteldach ohne waagerechten Anteil aus c_f
+- [ ] **Schnee- und Windzone des Schulstandorts** als Voreinstellung (zurzeit Schneelastzone 2, 300 m ü. NN, Windzone 1)
+- [ ] **Eigengewichte der Eindeckungen** – Richtwerte (Trapezblech 0,10, Doppelstegplatten 0,05, Gründach extensiv 1,50, intensiv 4,00 kN/m²) mit Herstellerangaben vergleichen
 
 ## Später
 
 - [ ] **Fachwerke** – Stabkräfte mit Knotenpunktverfahren oder Ritterschnitt, Zug und Druck farbig markiert
 
 ## Erledigt
+
+- [x] **Projekt Fahrradunterstand: Modul 9 „Pfette und Stützen“ und Modul 10 „Stütze unter Wind“** – die beiden eigenständigen Vorplanungswerkzeuge im Stil des Labors eingebunden, mit eigenem Abschnitt auf der Startseite. Rechnung in den gemeinsamen Rechenkern verlegt (`bemessePfette`, `bemesseStuetzeVertikal`, `windNachweis` u. a.) und mit Handrechnungen getestet; Ergebnisse in 3000 bzw. 600 Fällen identisch mit den bisherigen Werkzeugen. Schreibweise wie in der Abschlussprüfung (g_k, q_k, g_d, q_d, E_d, M_Ed, V_Ed, N_Ed, Knicklänge l_k), Rechenweg mit eingesetzten Zahlen, auf dem Handy mitlaufende Ergebnisleiste, Projektprotokoll mit Varianten zum Vergleichen und Exportieren, Übergabe der Eingaben von Modul 9 an Modul 10, lokales Speichern nur mit „Fortschritt speichern“. Offene Kennwerte siehe oben – Modul 9 und 10 Version 1.0 / Labor 5.0
 
 - [x] **Querkraft positiv nach unten** – V wird wie M mit positiven Werten nach unten aufgetragen, damit „plus“ in beiden Diagrammen auf derselben Seite liegt (Absprache 12.12.2026); in Modul 4, 5, 7 und 8 (Lösung „V- und M-Verlauf“); Modul 5 ohne den Schalter für die andere V-Konvention, dafür ein kurzer Hinweis über den Aufgaben – Modul 4 Version 1.22, Modul 5 Version 1.15, Modul 7 Version 1.8, Modul 8 Version 1.3 / Labor 4.3
 - [x] **Modul 8: Grundriss und Schnitt, Kragarme** – neuer Teil „Tragsystem aus Grundriss und Schnitt“ und komplette Aufgabe mit Grundriss (Erdgeschoss, Wände geschnitten, Pos. 1 und Balkon gestrichelt, Spannrichtung, Schnittlinie A–A, Maßketten nach DIN 1356 mit Maßen nach DIN 4172) und Schnitt A–A im selben Maßstab: Einfeldträger, Kragarm links, rechts oder an beiden Enden (Balkon), teils mit tragender Innenwand und Nachbarraum (Pos. 2 spannt quer). Daraus das statische System wählen (Lösung mit Skizze), l_eff = l_n + t₁/2 + t₂/2 mit den Wanddicken (auch bei t > h) bzw. 1,05 · l_n und l_K = ü + t/2 (Absprache 12.12.2026); die Kragarmlängen werden immer abgefragt (ohne Kragarm 0), damit die Felder das System nicht verraten. Komplette Aufgabe mit Balkon: q_k,Balkon = 4,0 kN/m² (Kategorie Z), q_d,Balkon und E_d,Balkon, Auflagerkräfte, x₀, M_Ed,F und Stützmomente, Freikörperbild und Verläufe mit E_d und E_d,Balkon; Hinweise auf typische Fehler (nur l_n, nur ü, ganze Wanddicke, Raum- statt Balkonnutzlast, Kragarm übersehen). Handrechnungen als Referenztests im Rechenkern. Ältere Aufgabencodes (Labor 4.0/4.1) laden jetzt andere Aufgaben – Modul 8 Version 1.2 / Labor 4.2

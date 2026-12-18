@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modul 10: Stütze unter Wind | Bautechnik-Labor</title>
+    <script>
+        // Ladefehler sichtbar machen: Fehlt ein Skript oder bricht es ab (z. B. weil der Browser eine alte Datei aus
+        // dem Cache nimmt), bleiben sonst Zeichnungen und Ergebnisse kommentarlos leer („Script error“ am Handy).
+        // Bewusst einfache Schreibweise und eigene Stile, damit es auch ohne labor.js/labor.css und in alten Browsern läuft.
+        (function () {
+            var gezeigt = false;
+            function zeige() {
+                if (gezeigt) return;
+                gezeigt = true;
+                function einfuegen() {
+                    var box = document.createElement('div');
+                    box.className = 'lab-ladefehler';
+                    box.setAttribute('role', 'alert');
+                    box.style.cssText = 'margin:8px;padding:10px 14px;border:2px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#78350f;font:15px/1.4 sans-serif;';
+                    box.textContent = '⚠️ Auf dieser Seite ist ein Fehler aufgetreten – Zeichnungen oder Ergebnisse können fehlen. Bitte die Seite neu laden. Hilft das nicht, die Browserdaten (Cache) für diese Seite löschen oder einen anderen Browser verwenden.';
+                    document.body.insertBefore(box, document.body.firstChild);
+                }
+                if (document.body) einfuegen(); else document.addEventListener('DOMContentLoaded', einfuegen);
+            }
+            window.addEventListener('error', function (e) {
+                if (e && e.message && /ResizeObserver/.test(e.message)) return;   // harmlose Meldung des Browsers
+                zeige();
+            }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
+        })();
+    </script>
+    <link rel="stylesheet" href="tailwind.min.css?v=f7e920f8e7">
+    <link rel="stylesheet" href="labor.css?v=5af049388c">
+</head>
+<body data-modul="10" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
+    <div class="max-w-7xl mx-auto bg-white p-6 rounded-2xl shadow-xl border border-slate-100">
+
+        <!-- Header inkl. Navigation -->
+        <header class="mb-6 border-b pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
+                    <a href="index.html" class="lab-back">
+                        <span>&larr;</span> Zurück zum Menü
+                    </a>
+                    <span class="lab-badge">Modul 10</span>
+                </div>
+                <h1 class="text-3xl font-extrabold text-slate-800">Stütze unter Wind</h1>
+                <p class="text-sm text-slate-500 mt-1">Wie dick wird die Stütze unter Wind? Holzstütze eines Fahrradunterstands ohne Verstrebung, unten eingespannt – oder zum Vergleich gelenkig auf einer Schwelle mit Strebe. Windlast vereinfacht nach DIN EN 1991-1-4/NA, Holzbau vereinfacht nach EC 5.</p>
+            </div>
+        </header>
+
+        <p class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4">
+            💡 <strong>Projekt Fahrradunterstand:</strong> Schwesterwerkzeug zu <a href="modul-9-pfette-stuetzen.html" class="font-bold underline">Modul 9: Pfette und Stützen</a>. Hier geht es um die waagerechte Windlast: Sie biegt die Stütze und entscheidet, ob sie unten eingespannt oder mit einer Strebe ausgesteift wird. Vorbemessung für den Unterricht, keine geprüfte Statik.
+        </p>
+        <p id="importNote" class="hidden text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mb-4"></p>
+
+        <div class="vb-layout">
+            <div class="vb-rechts">
+                <!-- System, Höhe, Ergebnis, Zeichnung (auf dem Handy hochkant oben feststehend) -->
+                <section class="vb-out" aria-label="System, Stützenhöhe und Ergebnis">
+                    <div class="flex gap-2 mb-3" role="group" aria-label="System">
+                        <button type="button" id="mEin" class="lab-tab" aria-pressed="true">Eingespannt</button>
+                        <button type="button" id="mStr" class="lab-tab" aria-pressed="false">Strebe mit Schwelle</button>
+                    </div>
+                    <div class="vb-span">
+                        <label for="H" class="block text-sm font-bold text-slate-600">Stützenhöhe H (Oberkante Fundament bis Unterkante Pfette)</label>
+                        <div class="vb-sv"><input type="range" id="H" min="2" max="3.5" step="0.05" value="2.4"><output id="Ho" for="H">2,40 m</output></div>
+                    </div>
+                    <div class="vb-res">
+                        <div class="vb-big"><span class="vb-k">Stütze a/a</span><b id="rA">–</b><span class="vb-s" id="rAm"></span></div>
+                        <div class="vb-big"><span class="vb-k" id="r2k">Einspannmoment</span><b id="r2">–</b><span class="vb-s" id="r2m"></span></div>
+                        <div class="vb-bars" id="bars" aria-label="Ausnutzung der Nachweise"></div>
+                        <div class="vb-mini" id="mini"></div>
+                    </div>
+                    <div class="vb-fig">
+                        <canvas id="cv" width="900" height="440" data-responsive="1" role="img" aria-label="Räumliche Ansicht des Unterstands bzw. Schnitt durch die maßgebende Stütze mit Windlast, Verformung und Momentenlinie"></canvas>
+                        <div class="vb-vt" role="group" aria-label="Ansicht"><button type="button" id="vIso" aria-pressed="true">Räumlich</button><button type="button" id="vSec" aria-pressed="false">Schnitt A–A</button></div>
+                        <button type="button" id="vSide" class="vb-vs">Blick von vorn</button>
+                    </div>
+                    <p class="vb-warn" id="warn" role="status" aria-live="polite"></p>
+                </section>
+
+                <!-- Rechenweg -->
+                <div class="vb-rw bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <span class="lab-bar"></span>
+                        Rechenweg – Stütze unter Wind
+                    </h3>
+                    <div class="bg-white p-4 rounded-lg border border-slate-200">
+                        <ol class="vb-rw-list" id="rw"></ol>
+                    </div>
+                    <div class="mt-4 text-sm text-slate-600 bg-blue-50 border border-blue-100 rounded-lg px-4 py-3">
+                        <p class="font-bold text-blue-900">Was ist die Kopfverschiebung?</p>
+                        <p class="mt-1">Der Wind drückt die Stütze seitlich weg. Eine eingespannte Stütze verbiegt sich dabei wie ein Fahnenmast: Unten am Fundament bleibt sie senkrecht, oben am Kopf weicht sie am weitesten aus. Dieses seitliche Ausweichen am oberen Ende heißt Kopfverschiebung w. Sie wird mit den Windlasten ohne Sicherheitsbeiwerte gerechnet und begrenzt, hier auf H/150 – bei 2,40 m Höhe also 16 mm. Sonst wackelt der Unterstand spürbar, Anschlüsse lockern sich und die Eindeckung kann reißen.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Eingaben -->
+            <form class="vb-ctl space-y-4" id="frm" autocomplete="off" aria-label="Eingaben">
+                <div class="p-4 bg-blue-50/70 rounded-xl border border-blue-100 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-blue-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-blue-500 rounded-full"></span>Grundeinstellungen</h3>
+                    <div>
+                        <label for="wz" class="block text-xs font-bold text-slate-500 mb-1">Windzone (Binnenland, Höhe bis 10 m)</label>
+                        <select id="wz" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="1" selected>Windzone 1 – q_p = 0,50 kN/m²</option>
+                            <option value="2">Windzone 2 – q_p = 0,65 kN/m²</option>
+                            <option value="3">Windzone 3 – q_p = 0,80 kN/m²</option>
+                            <option value="4">Windzone 4 – q_p = 0,95 kN/m²</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="walls" class="block text-xs font-bold text-slate-500 mb-1">Wände</label>
+                        <select id="walls" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="offen">Rundum offen</option>
+                            <option value="r" selected>Rückwand</option>
+                            <option value="rs">Rückwand und Seitenwände</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="dir" class="block text-xs font-bold text-slate-500 mb-1">Windrichtung</label>
+                        <select id="dir" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="m" selected>Maßgebende Richtung</option>
+                            <option value="q">Quer – Wind auf die Längsseite</option>
+                            <option value="l">Längs – Wind auf die Stirnseite</option>
+                        </select>
+                    </div>
+                    <p class="text-xs text-slate-500" id="sum"></p>
+                </div>
+
+                <details id="more" class="rounded-xl border border-slate-200 bg-white p-3">
+                    <summary class="cursor-pointer text-sm font-bold text-slate-700">Weitere Einstellungen (Wand, Strebe, Dach, Lasten, Material)</summary>
+                    <div class="space-y-4 mt-3">
+                        <div id="wwall" class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                            <h3 class="text-base font-bold text-slate-700 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-slate-400 rounded-full"></span>Wand</h3>
+                            <div>
+                                <label for="wart" class="block text-xs font-bold text-slate-500 mb-1">Wandart</label>
+                                <select id="wart" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                                    <option value="zu">Geschlossen (Bretter, Platten)</option>
+                                    <option value="latt">Lattung mit Lücken (ca. 70 % geschlossen)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="zu" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Unterkante Wand über Gelände</span><span id="zuo" class="text-slate-700 font-bold"></span></label>
+                                <input type="range" id="zu" min="0" max="1.5" step="0.05" value="0.1" class="w-full">
+                            </div>
+                            <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="zdach" checked><span>Wand reicht bis unter das Dach</span></label>
+                            <div id="wzo">
+                                <label for="zo" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Oberkante Wand über Gelände</span><span id="zoo" class="text-slate-700 font-bold"></span></label>
+                                <input type="range" id="zo" min="0.5" max="3.5" step="0.05" value="1.2" class="w-full">
+                            </div>
+                        </div>
+
+                        <div id="fstr" class="p-4 bg-orange-50/70 rounded-xl border border-orange-100 space-y-3">
+                            <h3 class="text-base font-bold text-orange-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-orange-500 rounded-full"></span>Strebe und Schwelle</h3>
+                            <div>
+                                <label for="an" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Anschlusshöhe h<sub>S</sub> der Strebe an der Stütze</span><span id="ano" class="text-orange-700 font-bold"></span></label>
+                                <input type="range" id="an" min="0.6" max="3.4" step="0.05" value="2.0" class="w-full">
+                            </div>
+                            <div>
+                                <label for="phi" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Neigung der Strebe gegen die Schwelle</span><span id="phio" class="text-orange-700 font-bold"></span></label>
+                                <input type="range" id="phi" min="30" max="60" step="5" value="45" class="w-full">
+                            </div>
+                            <div>
+                                <label for="nS" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Ausgesteifte Stützen in der Rückwand (Wind längs)</span><span id="nSo" class="text-orange-700 font-bold"></span></label>
+                                <input type="range" id="nS" min="2" max="8" step="1" value="2" class="w-full">
+                            </div>
+                            <p class="text-xs text-slate-500">Streben stehen nur in den Wandebenen, nicht im Fahrweg: Wind quer – je eine Strebe an beiden Stirnseiten (2 Stück), Wind längs – Streben in der Rückwand. Das Dach muss als Scheibe die Windlast zu den ausgesteiften Stützen leiten.</p>
+                        </div>
+
+                        <div class="p-4 bg-teal-50/70 rounded-xl border border-teal-100 space-y-3">
+                            <h3 class="text-base font-bold text-teal-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-teal-500 rounded-full"></span>Dach und Anlage</h3>
+                            <div>
+                                <label for="roof" class="block text-xs font-bold text-slate-500 mb-1">Dachform</label>
+                                <select id="roof" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                                    <option value="flach">Flachdach (ca. 3°)</option>
+                                    <option value="pult" selected>Pultdach</option>
+                                    <option value="sattel">Satteldach</option>
+                                </select>
+                            </div>
+                            <div id="wa">
+                                <label for="alpha" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Dachneigung α</span><span id="alphao" class="text-teal-700 font-bold"></span></label>
+                                <input type="range" id="alpha" min="3" max="30" step="1" value="10" class="w-full">
+                            </div>
+                            <div>
+                                <label for="T" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Dachtiefe T (Grundriss)</span><span id="To" class="text-teal-700 font-bold"></span></label>
+                                <input type="range" id="T" min="1.5" max="4" step="0.1" value="2.5" class="w-full">
+                            </div>
+                            <div>
+                                <label for="L" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Größter Stützenabstand L</span><span id="Lo" class="text-teal-700 font-bold"></span></label>
+                                <input type="range" id="L" min="1.5" max="5" step="0.1" value="3.5" class="w-full">
+                            </div>
+                            <div>
+                                <label for="n" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Anzahl Fahrräder</span><span id="no" class="text-teal-700 font-bold"></span></label>
+                                <input type="range" id="n" min="1" max="20" step="1" value="20" class="w-full">
+                            </div>
+                            <div>
+                                <label for="p" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Platz je Rad</span><span id="po" class="text-teal-700 font-bold"></span></label>
+                                <input type="range" id="p" min="0.5" max="1" step="0.05" value="0.7" class="w-full">
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-rose-50/70 rounded-xl border border-rose-100 space-y-3">
+                            <h3 class="text-base font-bold text-rose-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-rose-500 rounded-full"></span>Dachlasten</h3>
+                            <div>
+                                <label for="cov" class="block text-xs font-bold text-slate-500 mb-1">Dacheindeckung</label>
+                                <select id="cov" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                                    <option value="blech">Trapezblech – 0,10 kN/m²</option>
+                                    <option value="psk">Doppelstegplatten PC – 0,05 kN/m²</option>
+                                    <option value="gruen">Extensives Gründach – 1,50 kN/m²</option>
+                                    <option value="igruen">Intensives Gründach – 4,00 kN/m²</option>
+                                    <option value="eigen">Eigener Wert</option>
+                                </select>
+                            </div>
+                            <div id="wgE">
+                                <label for="gE" class="block text-xs font-bold text-slate-500 mb-1">Eindeckung g<sub>E</sub> [kN/m²]</label>
+                                <input type="number" id="gE" min="0" max="6" step="0.05" value="0.3" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label for="gUK" class="block text-xs font-bold text-slate-500 mb-1">Sparren, Lattung/Schalung g<sub>UK</sub> [kN/m²]</label>
+                                <input type="number" id="gUK" min="0" max="2" step="0.05" value="0.15" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label for="zone" class="block text-xs font-bold text-slate-500 mb-1">Schneelastzone</label>
+                                    <select id="zone" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"><option>1</option><option>1a</option><option selected>2</option><option>2a</option><option>3</option></select>
+                                </div>
+                                <div>
+                                    <label for="alt" class="block text-xs font-bold text-slate-500 mb-1">Geländehöhe [m ü. NN]</label>
+                                    <input type="number" id="alt" min="0" max="1000" step="10" value="300" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-amber-50/70 rounded-xl border border-amber-100 space-y-3">
+                            <h3 class="text-base font-bold text-amber-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-amber-500 rounded-full"></span>Material und Nachweise</h3>
+                            <div>
+                                <label for="mat" class="block text-xs font-bold text-slate-500 mb-1">Holz</label>
+                                <select id="mat" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                                    <option value="C24">KVH C24 (Vollholz)</option>
+                                    <option value="GL24h">BSH GL24h (Brettschichtholz)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="lim" class="block text-xs font-bold text-slate-500 mb-1">Kopfverschiebung begrenzen auf</label>
+                                <select id="lim" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"><option value="150" selected>H/150</option><option value="100">H/100</option></select>
+                            </div>
+                            <label class="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" id="kr" checked class="mt-0.5"><span>Konstruktiv mindestens 12/12 (Strebe 10/10)</span></label>
+                        </div>
+
+                        <button type="button" id="rstBtn" class="w-full text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2.5 rounded-lg transition-colors">Standard wiederherstellen</button>
+                    </div>
+                </details>
+            </form>
+
+            <!-- Weitere Ergebnisse -->
+            <div class="vb-mehr space-y-8">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-slate-200 pt-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2"><span class="lab-bar"></span>Lastfälle an der Stütze</h3>
+                        <div class="vb-scroll"><table id="lk" class="vb-table"></table></div>
+                        <h3 class="text-lg font-bold text-slate-800 mt-6 mb-2 flex items-center gap-2" id="fhWrap"><span class="lab-bar"></span><span id="fh">Kräfte am Fußpunkt</span></h3>
+                        <table id="fp" class="vb-table"></table>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2"><span class="lab-bar"></span>Querschnitte im Vergleich</h3>
+                        <div class="vb-scroll"><table id="qs" class="vb-table"></table></div>
+                        <h3 class="text-lg font-bold text-slate-800 mt-6 mb-2 flex items-center gap-2"><span class="lab-bar"></span>Gesamtanlage</h3>
+                        <table id="an2" class="vb-table"></table>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-6">
+                    <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2"><span class="lab-bar"></span>Erforderliche Stützenbreite über der Höhe</h3>
+                    <div><canvas id="cd" width="900" height="300" data-responsive="1" role="img" aria-label="Diagramm: erforderliche Stützenbreite über der Stützenhöhe für die Windzonen 1 bis 4"></canvas></div>
+                    <div class="vb-leg"><span><i style="border-color:#334155"></i>gewählte Windzone</span><span><i style="border-color:#94a3b8"></i>andere Windzonen</span><span><i style="border-color:#92400e;border-top-style:dashed"></i>anderes System, gleiche Zone</span><span><i style="border-color:#e11d48"></i>gewählte Höhe</span></div>
+                </div>
+
+                <!-- Projektprotokoll -->
+                <div class="bg-white p-6 rounded-2xl border-2 border-dashed border-amber-300 shadow-sm">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-1">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><span class="w-2 h-5 bg-amber-500 rounded-full"></span>Projektprotokoll: Varianten vergleichen</h3>
+                        <div class="flex gap-2 flex-wrap">
+                            <button id="btnMerken" type="button" class="text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg transition-colors">📌 Variante merken</button>
+                            <button id="btnLeeren" type="button" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>Liste leeren</button>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-600 mt-2 mb-3">Vergleicht z. B. eingespannte Stützen mit Streben, offene Bauweise mit Rückwand oder verschiedene Windzonen und begründet eure Entscheidung. Das Protokoll lässt sich als Textdatei für die Projektmappe exportieren.</p>
+                    <div class="vb-scroll"><table class="vb-table" id="vlist"></table></div>
+                    <div class="border-t border-slate-200 mt-4 pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input type="text" id="studentName10" placeholder="Name oder Gruppe (optional)" aria-label="Name oder Gruppe (optional)" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        <button id="btnExport" type="button" class="text-sm font-bold bg-slate-700 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>📄 Protokoll exportieren (<span id="vCount">0</span>)</button>
+                    </div>
+                </div>
+
+                <section class="text-xs text-slate-500 border-t border-slate-200 pt-4 space-y-2">
+                    <p><strong>Annahmen Wind:</strong> Böengeschwindigkeitsdruck q<sub>p</sub> vereinfacht für das Binnenland bis 10 m Höhe (DIN EN 1991-1-4/NA, Tabelle NA.B.3). Dach als freistehendes Dach: Kraftbeiwert c<sub>f</sub> je nach Neigung nach DIN EN 1991-1-4, Tabelle 7.6 (Druck +0,2 bis +1,2; Sog −0,5 bis −1,8 offen bzw. bis −1,4 mit Rückwand, vereinfacht wie „ganz versperrt“), Reibung c<sub>fr</sub> = 0,01 bis 0,04 (Tabelle 7.10). Wand netto c<sub>p,net</sub> = 1,3 (Druck und Sog zusammen, vereinfacht), Lattung × 0,7 (Annahme). Stütze c<sub>f</sub> = 2,0 (scharfkantiger Quadratquerschnitt, vereinfacht). Satteldach vereinfacht wie Pultdach. Windzone für den Schulstandort im Tabellenbuch bzw. in der Windzonenkarte prüfen.</p>
+                    <p><strong>Annahmen Statik:</strong> k<sub>mod</sub> = 0,9, γ<sub>M</sub> = 1,3, Kombinationen 1,35 G + 1,5 W + 0,75 S, 1,35 G + 1,5 S + 0,9 W und 1,0 G + 1,5 W (Sog), ψ<sub>0</sub> nach DIN EN 1990/NA. Kennwerte C24 nach DIN EN 338, GL24h nach DIN EN 14080. Eingespannt: Knicklänge 2 H, Rückwandlast direkt auf die Stütze, Dachlast auf alle Stützen verteilt. Strebe: Strebe als starre Stütze, Wand- und Stützenlast zur Hälfte über das Dach, zur Hälfte in die Schwelle; Knicklänge vereinfacht max(h<sub>S</sub>; 2 · (H − h<sub>S</sub>)). Interaktion Druck bzw. Zug + Biegung nach DIN EN 1995-1-1 (6.23 bzw. 6.17), Kopfverschiebung mit charakteristischen Windlasten.</p>
+                    <p><strong>Nicht erfasst:</strong> Stahlfuß, Anker und Fundament (nur die Kräfte werden angegeben), Anschlüsse der Strebe (Versatz), Torsion, Schiefstellung, Böenresonanz, Schneeanhäufungen.</p>
+                    <p>Didaktische Vorbemessung für den Unterricht, keine geprüfte Statik.</p>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script src="labor.js?v=c06c709daa"></script>
+    <script src="version.js?v=5.0"></script>
+    <script src="statik-core.js?v=f4aa0458c6"></script>
+    <script>
+    (function () {
+        const $ = id => document.getElementById(id);
+        const f = (x, d) => (Number.isFinite(x) ? fmt(x, d === undefined ? 2 : d) : '–');
+        // Farben der Zeichnungen (Tailwind-Palette des Labors)
+        const C = { ink: '#334155', mut: '#64748b', line: '#e2e8f0', wood: '#d9a35b', woodd: '#92400e', red: '#e11d48', wind: '#2563eb', bg: '#f8fafc', con: '#cbd5e1', wand: '#e7e5e4' };
+        const IDS = ['H', 'wz', 'walls', 'wart', 'zu', 'zdach', 'zo', 'dir', 'an', 'phi', 'nS', 'roof', 'alpha', 'T', 'L', 'n', 'p', 'cov', 'gE', 'gUK', 'zone', 'alt', 'mat', 'lim', 'kr'];
+        const RN = { flach: 'Flachdach', pult: 'Pultdach', sattel: 'Satteldach' };
+        const WN = { offen: 'rundum offen', r: 'Rückwand', rs: 'Rückwand und Seitenwände' };
+        const DN = { q: 'quer (Wind auf die Längsseite)', l: 'längs (Wind auf die Stirnseite)' };
+        let MODE = 'ein', VIEW = 'iso', SIDE = 'back';
+        let S = null, varianten = [];
+        const rad = d => d * Math.PI / 180;
+
+        function eingaben() {
+            return windSystem({
+                holz: $('mat').value, dach: $('roof').value, alpha: +$('alpha').value, T: +$('T').value, L: +$('L').value, H: +$('H').value,
+                eindeckung: $('cov').value, gE: +$('gE').value, gUK: +$('gUK').value, zone: $('zone').value, A: +$('alt').value || 0,
+                waende: $('walls').value, wandart: $('wart').value, zu: +$('zu').value, zo: +$('zo').value, wandBisDach: $('zdach').checked,
+                richtung: $('dir').value, anschluss: +$('an').value, phi: +$('phi').value, nS: +$('nS').value, n: +$('n').value, p: +$('p').value,
+                windzone: $('wz').value, grenze: +$('lim').value, konstruktiv: $('kr').checked
+            });
+        }
+
+        // ---------- Zeichnen ----------
+        // Beschriftung mit hellem Rand (bleibt auf Linien lesbar), Tiefstellung mit _{…}
+        const lab = (g, t, x, y) => fillTextSub(g, t, x, y, C.bg);
+        function holzRechteck(g, x, y, w, h) {
+            g.fillStyle = C.wood; g.fillRect(x, y, w, h); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+            g.strokeStyle = C.woodd; g.lineWidth = 0.8; g.globalAlpha = 0.45;
+            if (h > w) {
+                for (let k = -2; k <= 2; k++) {
+                    g.beginPath(); g.moveTo(x + w / 2 + k * w / 6, y);
+                    g.bezierCurveTo(x + w / 2 + k * w / 6 + w * 0.08, y + h * 0.3, x + w / 2 + k * w / 6 - w * 0.08, y + h * 0.7, x + w / 2 + k * w / 6, y + h); g.stroke();
+                }
+            } else {
+                for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x, y + h / 2 + k * h / 6); g.lineTo(x + w, y + h / 2 + k * h / 6); g.stroke(); }
+            }
+            g.restore(); g.strokeStyle = C.ink; g.lineWidth = 1.3; g.strokeRect(x, y, w, h);
+        }
+        function pfeilH(g, x1, x2, y, wd) {
+            g.strokeStyle = C.wind; g.fillStyle = C.wind; g.lineWidth = wd || 1.4;
+            g.beginPath(); g.moveTo(x1, y); g.lineTo(x2 - 6, y); g.stroke();
+            g.beginPath(); g.moveTo(x2, y); g.lineTo(x2 - 8, y - 4); g.lineTo(x2 - 8, y + 4); g.closePath(); g.fill();
+        }
+        function dimV(g, x, y1, y2, t) {
+            g.strokeStyle = C.ink; g.fillStyle = C.ink; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y1); g.lineTo(x, y2);
+            for (const y of [y1, y2]) { g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y - 4); g.moveTo(x - 7, y); g.lineTo(x + 7, y); }
+            g.stroke(); g.save(); g.translate(x - 5, (y1 + y2) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(t, 0, 0); g.restore();
+        }
+
+        function zeichneAnsicht(g, W, Hc) {
+            $('vSide').style.display = VIEW === 'iso' ? '' : 'none';
+            if (!S) return;
+            if (VIEW === 'iso') zeichneRaum(g, W, Hc); else zeichneSchnitt(g, W, Hc);
+        }
+
+        // Schnitt A–A durch die maßgebende Stütze: Wind, Verformung (überhöht) und Momentenlinie
+        function zeichneSchnitt(g, W, Hc) {
+            const { P, r } = S, a = r.a / 100, H = P.H, ein = r.system === 'ein', c = ein ? 0 : r.c;
+            const xl = -1.4, xm = (ein ? 0.95 : c + 0.35), xr = xm + 1.15, top = H + 0.5, bot = ein ? -0.7 : -0.6;
+            const s = Math.min((W - 16) / (xr - xl), (Hc - 50) / (top - bot)), ox = 8 - xl * s + ((W - 16) - (xr - xl) * s) / 2, oy = 42 + top * s;
+            const X = x => ox + x * s, Y = z => oy - z * s;
+            const schmal = W < 420, schrift = (schmal ? '12px' : '13px') + ' sans-serif';
+            g.font = schrift;
+            // Gelände
+            const zg = ein ? 0 : -0.14;
+            g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(xl), Y(zg)); g.lineTo(X(xm - 0.05), Y(zg)); g.stroke();
+            g.strokeStyle = C.mut; g.lineWidth = 0.7;
+            for (let x = X(xl) + 4; x < X(xm - 0.05); x += 10) { g.beginPath(); g.moveTo(x, Y(zg)); g.lineTo(x - 6, Y(zg) + 6); g.stroke(); }
+            if (ein) {   // Fundament und Stahlfuß
+                g.fillStyle = C.con; g.fillRect(X(-0.3), Y(0), 0.6 * s, 0.6 * s); g.strokeStyle = C.ink; g.lineWidth = 1.2; g.strokeRect(X(-0.3), Y(0), 0.6 * s, 0.6 * s);
+                g.fillStyle = C.mut;
+                for (let i = 0; i < 18; i++) { const px = -0.27 + ((i * 37) % 54) / 100, pz = -0.05 - ((i * 23) % 52) / 100; g.beginPath(); g.arc(X(px), Y(pz), 1.2, 0, 7); g.fill(); }
+                g.fillStyle = C.ink; g.fillRect(X(-a / 2 - 0.012), Y(0.35), 0.012 * s, 0.35 * s); g.fillRect(X(a / 2), Y(0.35), 0.012 * s, 0.35 * s);
+                g.fillRect(X(-a / 2 - 0.06), Y(0.01), (a + 0.12) * s, Math.max(2, 0.015 * s));
+            } else {     // Streifenfundament und Schwelle
+                g.fillStyle = C.con; g.fillRect(X(-0.45), Y(-0.14), (c + 0.8) * s, 0.16 * s);
+                holzRechteck(g, X(-0.4), Y(0), (c + 0.7) * s, 0.12 * s);
+            }
+            const z0 = ein ? 0 : 0.12;
+            // Rückwand im Schnitt (nur bei Wind quer)
+            const wandZeigen = r.Ld.mitWand && r.richtung === 'q';
+            if (wandZeigen) {
+                g.fillStyle = C.wand; g.strokeStyle = C.mut; g.lineWidth = 1;
+                const wx = X(-a / 2 - 0.035), y1 = Y(P.zo), hh = (P.zo - P.zu) * s;
+                if (P.phiW < 1) g.setLineDash([6, 3]);
+                g.fillRect(wx, y1, 0.035 * s, hh); g.strokeRect(wx, y1, 0.035 * s, hh); g.setLineDash([]);
+            }
+            // Strebe
+            if (!ein) {
+                const sw = 0.1, x2 = c, z2 = z0, L2 = Math.hypot(x2, z2 - r.an), ang = Math.atan2(-(z2 - r.an), x2);
+                g.save(); g.translate(X(0), Y(r.an)); g.rotate(ang); holzRechteck(g, 0, -sw / 2 * s, L2 * s, sw * s); g.restore();
+            }
+            // Stütze
+            holzRechteck(g, X(-a / 2), Y(H), a * s, (H - z0) * s);
+            if (!ein) { g.fillStyle = C.bg; g.strokeStyle = C.ink; g.lineWidth = 1.3; g.beginPath(); g.arc(X(0), Y(z0 + 0.05), 4, 0, 7); g.fill(); g.stroke(); }
+            // Pfette und Dach
+            const hp = 0.2, ta = Math.tan(rad(r.richtung === 'q' ? P.alpha : 0));
+            holzRechteck(g, X(-0.06 - (r.richtung === 'l' ? 0.6 : 0)), Y(H + hp), (0.12 + (r.richtung === 'l' ? 1.2 : 0)) * s, hp * s);
+            g.strokeStyle = C.ink; g.lineWidth = Math.max(2, 0.03 * s); g.beginPath();
+            g.moveTo(X(-0.12), Y(H + hp + 0.1 - 0.12 * ta)); g.lineTo(X(0.9), Y(H + hp + 0.1 + 0.9 * ta)); g.stroke();
+            // Wind
+            const ws = ein ? r.h.ws : [];
+            let wmax = 0; for (const w of ws) wmax = Math.max(wmax, w[0]);
+            const xa = -a / 2 - (wandZeigen ? 0.04 : 0);
+            if (ein) {
+                for (let z = 0.15; z < H; z += 0.22) {
+                    let w = 0; for (const [q, z1, z2] of r.h.ws) if (z >= z1 && z <= z2) w += q;
+                    if (w <= 0) continue;
+                    const len = Math.max(0.18, 0.7 * w / wmax); pfeilH(g, X(xa - len), X(xa), Y(z));
+                }
+            } else {
+                g.globalAlpha = 0.45; for (let z = 0.25; z < H - 0.1; z += 0.3) pfeilH(g, X(xa - 0.35), X(xa), Y(z)); g.globalAlpha = 1;
+            }
+            pfeilH(g, X(-0.85), X(-0.07), Y(H + hp / 2), 2.6);
+            g.fillStyle = C.wind; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.font = 'bold ' + schrift;
+            lab(g, `F = ${f(r.h.Ph, 2)} kN`, X(-1.05), Y(H + hp / 2) - 5);
+            if (ein && r.h.ws.length) {
+                const w0 = r.h.ws.reduce((s0, x) => s0 + (x[1] <= H / 2 && x[2] >= H / 2 ? x[0] : 0), 0);
+                lab(g, `w = ${f(w0, 2)} kN/m (Mitte)`, X(-1.05), Y(H + hp / 2) - 21);
+            }
+            // Verformung (überhöht)
+            const dm = r.w / 1000;
+            let F = 1; for (const fa of [1, 2, 5, 10, 20, 50, 100, 200]) if (dm * fa <= 0.45) F = fa;
+            g.strokeStyle = C.red; g.lineWidth = 1.8; g.setLineDash([6, 4]); g.beginPath();
+            for (let i = 0; i <= 40; i++) {
+                const z = z0 + (H - z0) * i / 40;
+                let u;
+                if (ein) { const t = z / H; u = dm * F * t * t * (3 - t) / 2; } else u = z <= r.an ? 0 : dm * F * Math.pow((z - r.an) / r.k, 2);
+                if (i) g.lineTo(X(u), Y(z)); else g.moveTo(X(u), Y(z));
+            }
+            g.stroke(); g.setLineDash([]);
+            g.fillStyle = C.red; g.font = schrift; g.textAlign = 'left'; g.textBaseline = 'top';
+            const tx = X(Math.max(dm * F, a / 2)) + 8;
+            lab(g, `w = ${f(r.w, 1)} mm`, tx, Y(H) + 3); g.fillStyle = C.mut; lab(g, `${F}-fach überhöht`, tx, Y(H) + 18);
+            // Momentenlinie
+            const xb = xm + 0.1, pts = [];
+            for (let i = 0; i <= 60; i++) {
+                const z = z0 + (H - z0) * i / 60;
+                const M = ein ? r.mg.w * windMomentKragstuetze(r.h, H, z) : (z >= r.an ? r.mg.Fd * (H - z) : r.mg.Fd * r.k * (z - z0) / (r.an - z0));
+                pts.push([z, M]);
+            }
+            const Mm = Math.max(Math.max.apply(null, pts.map(p => p[1])), 1e-6), ms = 0.85 / Mm;
+            g.fillStyle = C.red; g.globalAlpha = 0.14; g.beginPath(); g.moveTo(X(xb), Y(z0));
+            pts.forEach(p => g.lineTo(X(xb + p[1] * ms), Y(p[0]))); g.lineTo(X(xb), Y(H)); g.closePath(); g.fill(); g.globalAlpha = 1;
+            g.strokeStyle = C.red; g.lineWidth = 1.6; g.beginPath();
+            pts.forEach((p, i) => (i ? g.lineTo(X(xb + p[1] * ms), Y(p[0])) : g.moveTo(X(xb + p[1] * ms), Y(p[0])))); g.stroke();
+            g.strokeStyle = C.ink; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X(xb), Y(z0)); g.lineTo(X(xb), Y(H)); g.stroke();
+            if (!ein) { g.strokeStyle = C.red; g.setLineDash([2, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(X(0.06), Y(r.an)); g.lineTo(X(xb), Y(r.an)); g.stroke(); g.setLineDash([]); }
+            g.fillStyle = C.mut; g.textBaseline = 'top'; g.font = schrift; g.textAlign = 'right';
+            g.fillText('Momentenlinie', W - 6, Y(ein ? -0.02 : -0.16) + 4);
+            g.fillStyle = C.red; g.font = 'bold ' + schrift;
+            fillTextSub(g, `max. M_{Ed} = ${f(r.mg.MEd, 2)} kNm`, W - 6, Y(ein ? -0.02 : -0.16) + 20);
+            g.font = schrift;
+            dimV(g, X(xl) + 18, Y(z0), Y(H), `H = ${f(H, 2)} m`);
+            if (!ein) { g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; lab(g, `Strebe ${r.strebe ? r.strebe.s + '/' + r.strebe.s : '?'}`, X(c * 0.55) + 6, Y(r.an * 0.45)); }
+        }
+
+        // Räumliche Ansicht der ganzen Anlage mit Wind und überhöhter Verformung
+        function zeichneRaum(g, W, Hc) {
+            const { P, r } = S, T = P.T, G = P.G, H = P.H, ta = Math.tan(rad(P.alpha)), back = SIDE === 'back', ein = r.system === 'ein', q = r.richtung === 'q', L = r.Ld;
+            const a = r.a / 100, hp = 0.2, schmal = W < 480, sat = P.dach === 'sattel';
+            const zrE = y => (sat ? (T / 2 - Math.abs(y - T / 2)) * ta : (T - y) * ta), hR = y => H + zrE(Math.max(0, Math.min(T, y)));
+            const rows = sat ? [0, T / 2, T] : [0, T], xs = [];
+            for (let i = 0; i <= P.nF; i++) xs.push(i * P.Lf);
+            const dm = r.w / 1000;
+            let F = 1; for (const fa of [1, 2, 5, 10, 20, 50, 100, 200, 500]) if (dm * fa <= 0.35) F = fa;
+            const U = dm * F;
+            const sg = q ? [0, -1] : [back ? -1 : 1, 0];
+            const nB = Math.min(P.nS, P.nF + 1), brL = [];
+            if (!ein) for (let k = 0; k < nB; k++) brL.push(Math.round(k * P.nF / Math.max(1, nB - 1)));
+            const isBr = (i, y) => !ein && (q ? (i === 0 || i === P.nF) && (y === 0 || y === T) : (y === T && brL.indexOf(i) >= 0));
+            const uz = (z, h, br) => {
+                if (ein) { const t = Math.max(0, Math.min(1, z / h)); return U * t * t * (3 - t) / 2; }
+                if (br) { const an = Math.min(P.an, h - 0.05); return z <= an ? 0 : U * Math.pow((z - an) / (h - an), 2); }
+                return U * Math.max(0, Math.min(1, z / h));
+            };
+            const D = (x, y, z, h, br) => { const u = uz(z, h, br); return [x + sg[0] * u, y + sg[1] * u, z]; };
+            const c1 = Math.cos(rad(12)), s1 = Math.sin(rad(12)), k = 0.62, c2 = Math.cos(rad(38)) * k, s2 = Math.sin(rad(38)) * k;
+            const pj = (x, y, z) => { const X = back ? G - x : x, Y = back ? T - y : y; return [X * c1 - Y * c2, -X * s1 - Y * s2 - z]; };
+            const far = (x, y) => { const X = back ? G - x : x, Y = back ? T - y : y; return X * s1 + Y * s2; };
+            const hasW = L.mitWand, hasS = L.mitSeiten, zu = P.zu, zo = P.zo, lat = P.phiW < 1;
+            // Windpfeile
+            const wind = [];
+            if (q) {
+                const lv = hasW ? [zu + (zo - zu) * 0.25, zu + (zo - zu) * 0.75] : [H * 0.4, H * 0.85];
+                for (let k2 = 0; k2 < 6; k2++) { const x = G * (0.08 + 0.84 * k2 / 5); for (const z of lv) wind.push([[x, T + 1.6, z], [x, T + a / 2 + 0.15, z]]); }
+            } else {
+                const xn = back ? G : 0, sgn = back ? 1 : -1, lv = hasS ? [zu + (zo - zu) * 0.3, zu + (zo - zu) * 0.8] : [H * 0.4, H * 0.85];
+                for (const y of [T * 0.2, T * 0.5, T * 0.8]) for (const z of lv) wind.push([[xn + sgn * 1.6, y, z], [xn + sgn * (a / 2 + 0.15), y, z]]);
+            }
+            // Ausschnitt einpassen
+            const bb = [];
+            for (const x of [-0.6, G + 0.6]) for (const y of [-1, T + 0.6]) { bb.push(pj(x, y, 0)); bb.push(pj(x, y, hR(y) + hp + 0.3)); }
+            for (const w of wind) bb.push(pj(w[0][0], w[0][1], w[0][2]));
+            const us = bb.map(p => p[0]), vs = bb.map(p => p[1]);
+            const u0 = Math.min.apply(null, us), u1 = Math.max.apply(null, us), v0 = Math.min.apply(null, vs), v1 = Math.max.apply(null, vs);
+            const s = Math.min((W - 12) / (u1 - u0), (Hc - 44) / (v1 - v0)), ox = 6 - u0 * s + ((W - 12) - (u1 - u0) * s) / 2, oy = 40 - v0 * s;
+            const Q = (x, y, z) => { const p = pj(x, y, z); return [ox + p[0] * s, oy + p[1] * s]; };
+            const poly = (pts, fill, stroke, al, lw) => {
+                g.save(); g.globalAlpha = al === undefined ? 1 : al; g.beginPath();
+                pts.forEach((p, i) => { const qq = Q(p[0], p[1], p[2]); if (i) g.lineTo(qq[0], qq[1]); else g.moveTo(qq[0], qq[1]); });
+                g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 1; g.stroke(); } g.restore();
+            };
+            const pline = (pts, col, w, dash) => {
+                g.beginPath(); pts.forEach((p, i) => { const qq = Q(p[0], p[1], p[2]); if (i) g.lineTo(qq[0], qq[1]); else g.moveTo(qq[0], qq[1]); });
+                g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]);
+            };
+            const timber = (pts, wm, hl) => { const w = Math.max(2, wm * s); g.lineCap = 'butt'; g.lineJoin = 'round'; pline(pts, hl ? C.red : C.ink, w + (hl ? 4 : 2)); pline(pts, C.wood, w); };
+            const arrow = (p1, p2, wd) => {
+                const A1 = Q(p1[0], p1[1], p1[2]), A2 = Q(p2[0], p2[1], p2[2]), x1 = A1[0], y1 = A1[1], x2 = A2[0], y2 = A2[1];
+                const an = Math.atan2(y2 - y1, x2 - x1), hs = Math.max(5, Math.min(9, s * 0.25));
+                g.strokeStyle = C.wind; g.fillStyle = C.wind; g.lineWidth = wd || 1.5;
+                g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(an) * hs * 0.8, y2 - Math.sin(an) * hs * 0.8); g.stroke();
+                g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - hs * Math.cos(an - 0.45), y2 - hs * Math.sin(an - 0.45)); g.lineTo(x2 - hs * Math.cos(an + 0.45), y2 - hs * Math.sin(an + 0.45)); g.closePath(); g.fill();
+            };
+            const klein = (schmal ? '11px' : '13px') + ' sans-serif';
+            g.font = klein;
+            // maßgebende bzw. ausgesteifte Stütze
+            let gi = Math.floor(P.nF / 2);
+            const gy = T;
+            if (!ein) {
+                if (q) gi = back ? P.nF : 0;
+                else { const srt = brL.slice().sort((A, B) => far(xs[A], T) - far(xs[B], T)); gi = srt.length ? srt[0] : 0; }
+            }
+            // Boden und Stellplätze
+            poly([[-0.6, -1, 0], [G + 0.6, -1, 0], [G + 0.6, T + 0.6, 0], [-0.6, T + 0.6, 0]], C.line, C.mut, 0.6, 0.8);
+            for (let x = P.p / 2; x < G; x += P.p) pline([[x, 0.35, 0.002], [x, Math.min(T - 0.3, 1.9), 0.002]], C.mut, 1, [2, 3]);
+            // Wände
+            const boards = fn => { if (!lat) { fn(zu, zo, true); return; } for (let z = zu; z < zo - 0.02; z += 0.143) fn(z, Math.min(zo, z + 0.1), false); };
+            const backWall = () => {
+                if (!hasW) return;
+                const y = T + a / 2 + 0.02;
+                boards((z1, z2, full) => {
+                    poly([D(-a / 2, y, z1, H, false), D(G + a / 2, y, z1, H, false), D(G + a / 2, y, z2, H, false), D(-a / 2, y, z2, H, false)], C.wand, C.mut, full ? 0.75 : 0.9, 0.8);
+                    if (full) for (let z = z1 + 0.15; z < z2; z += 0.15) pline([D(-a / 2, y, z, H, false), D(G + a / 2, y, z, H, false)], C.mut, 0.6);
+                });
+                if (ein && q) {
+                    const x1 = Math.max(-a / 2, xs[gi] - P.Lf / 2), x2 = Math.min(G + a / 2, xs[gi] + P.Lf / 2);
+                    poly([D(x1, y, zu, H, false), D(x2, y, zu, H, false), D(x2, y, zo, H, false), D(x1, y, zo, H, false)], C.red, C.red, 0.22, 1.5);
+                }
+            };
+            const sideWall = x0 => {
+                if (!hasS) return;
+                const x = x0 === 0 ? -a / 2 - 0.02 : G + a / 2 + 0.02;
+                boards((z1, z2, full) => {
+                    poly([D(x, -a / 2, z1, H, false), D(x, T + a / 2, z1, H, false), D(x, T + a / 2, z2, H, false), D(x, -a / 2, z2, H, false)], C.wand, C.mut, full ? 0.75 : 0.9, 0.8);
+                    if (full) for (let z = z1 + 0.15; z < z2; z += 0.15) pline([D(x, -a / 2, z, H, false), D(x, T + a / 2, z, H, false)], C.mut, 0.6);
+                });
+            };
+            const windNear = !q || back;
+            const drawWind = () => {
+                for (const w of wind) arrow(w[0], w[1], 1.6);
+                const t0 = Q(wind[0][0][0], wind[0][0][1], wind[0][0][2]);
+                g.fillStyle = C.wind; g.font = 'bold ' + (schmal ? '12px' : '14px') + ' sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+                lab(g, 'Wind', t0[0], t0[1] - 4); g.font = klein;
+            };
+            // Fundamente, Schwellen, Streben
+            const feet = () => {
+                if (ein) { for (const y of rows) for (const x of xs) poly([[x - 0.25, y - 0.25, 0.003], [x + 0.25, y - 0.25, 0.003], [x + 0.25, y + 0.25, 0.003], [x - 0.25, y + 0.25, 0.003]], C.con, C.ink, 1, 0.8); return; }
+                const sw = (p1, p2) => timber([p1, p2], 0.12, false);
+                sw([0, -0.1, 0.06], [0, T + 0.1, 0.06]); sw([G, -0.1, 0.06], [G, T + 0.1, 0.06]); sw([-0.1, T, 0.06], [G + 0.1, T, 0.06]);
+            };
+            const struts = () => {
+                if (ein) return;
+                const c = r.c;
+                const st = (i, y, dx, dy, hl) => {
+                    const x = xs[i], h = hR(y), an = Math.min(P.an, h - 0.05), nn = D(x, y, an, h, isBr(i, y)), fx = x + dx * c, fy = y + dy * c;
+                    if (fx < -0.01 || fx > G + 0.01) return;
+                    timber([nn, [fx, Math.max(-0.1, Math.min(T + 0.1, fy)), 0.12]], 0.1, hl);
+                };
+                for (const i of [0, P.nF]) { st(i, T, 0, -1, q && i === gi); st(i, 0, 0, 1, false); }
+                for (const i of brL) { st(i, T, 1, 0, !q && i === gi && sg[0] > 0); st(i, T, -1, 0, !q && i === gi && sg[0] < 0); }
+            };
+            // Stützen und Pfetten je Reihe
+            const rowDraw = y => {
+                const h = hR(y), ord = xs.map((x, i) => i).sort((A, B) => far(xs[B], y) - far(xs[A], y));
+                for (const i of ord) {
+                    const x = xs[i], br = isBr(i, y), pts = [];
+                    for (let j = 0; j <= 12; j++) pts.push(D(x, y, h * j / 12, h, br));
+                    timber(pts, a, i === gi && y === gy);
+                }
+                const hu = U;
+                poly([[-0.3 + sg[0] * hu, y + sg[1] * hu, h], [G + 0.3 + sg[0] * hu, y + sg[1] * hu, h], [G + 0.3 + sg[0] * hu, y + sg[1] * hu, h + hp], [-0.3 + sg[0] * hu, y + sg[1] * hu, h + hp]], C.wood, C.ink, 1, 1.2);
+            };
+            const sparren = () => {
+                for (let x = -0.2; x <= G + 0.21; x += Math.max(0.6, G / Math.ceil(G / 0.85))) {
+                    const pts = [];
+                    for (const y of sat ? [-0.3, T / 2, T + 0.3] : [-0.3, T + 0.3]) pts.push([x + sg[0] * U, y + sg[1] * U, H + zrE(y) + hp + 0.06]);
+                    pline(pts, C.woodd, Math.max(1.5, 0.06 * s));
+                }
+            };
+            const roof = () => {
+                const z = y => H + zrE(y) + hp + 0.12, pt = (x, y) => [x + sg[0] * U, y + sg[1] * U, z(y)];
+                const parts = sat ? [[-0.3, T / 2], [T / 2, T + 0.3]] : [[-0.3, T + 0.3]];
+                for (const [y1, y2] of parts) poly([pt(-0.3, y1), pt(G + 0.3, y1), pt(G + 0.3, y2), pt(-0.3, y2)], C.mut, C.ink, 0.16, 1);
+                g.globalAlpha = 0.75;
+                for (const [y1, y2] of parts) {
+                    pline([pt(-0.3, y1), pt(G + 0.3, y1)], C.ink, 1.2); pline([pt(-0.3, y2), pt(G + 0.3, y2)], C.ink, 1.2);
+                    pline([pt(-0.3, y1), pt(-0.3, y2)], C.ink, 1.2); pline([pt(G + 0.3, y1), pt(G + 0.3, y2)], C.ink, 1.2);
+                }
+                g.globalAlpha = 1;
+            };
+            // Zeichenreihenfolge: von hinten nach vorn
+            const rowsFar = rows.slice().sort((A, B) => far(G / 2, B) - far(G / 2, A));
+            const farGable = back ? 0 : G, nearGable = back ? G : 0;
+            if (!windNear) drawWind();
+            if (!back) backWall();
+            sideWall(farGable);
+            feet();
+            for (const y of rowsFar) rowDraw(y);
+            struts();
+            sparren();
+            sideWall(nearGable);
+            if (back) backWall();
+            roof();
+            if (windNear) drawWind();
+            // Schnitt A–A
+            const xg = xs[gi];
+            let A1, A2;
+            if (q) { A1 = [xg, -0.8, 0]; A2 = [xg, T + 0.9, 0]; } else { A1 = [xg - 1.4, T + 0.45, 0]; A2 = [xg + 1.4, T + 0.45, 0]; }
+            pline([A1, A2], C.ink, 1.4, [8, 3, 2, 3]);
+            g.fillStyle = C.ink; g.font = 'bold ' + (schmal ? '12px' : '14px') + ' sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            for (const p of [A1, A2]) { const qq = Q(p[0], p[1], p[2]); lab(g, 'A', qq[0], qq[1] + (schmal ? 9 : 11)); }
+            // Beschriftungen
+            g.font = 'bold ' + klein;
+            {
+                const qq = Q.apply(null, D(xg, gy, hR(gy) * 0.55, hR(gy), isBr(gi, gy)));
+                g.fillStyle = C.red; g.textAlign = 'left'; g.textBaseline = 'middle';
+                lab(g, ein ? 'maßgebende Stütze' : 'ausgesteifte Stütze', qq[0] + Math.max(4, a * s / 2 + 4), qq[1]);
+            }
+            if (ein && q && hasW) {
+                const qq = Q.apply(null, D(xg, T + a / 2 + 0.02, zu + (zo - zu) * 0.2, H, false));
+                g.fillStyle = C.red; g.textAlign = 'center'; g.textBaseline = 'middle'; lab(g, `Lastfeld L = ${f(P.Lf, 2)} m`, qq[0], qq[1]);
+            }
+            g.font = klein;
+            if (!back) { const qq = Q(G / 2, -0.75, 0); g.fillStyle = C.mut; g.textAlign = 'center'; g.textBaseline = 'middle'; lab(g, 'Einfahrt (offen)', qq[0], qq[1]); }
+            g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillStyle = C.mut;
+            const info = q ? (hasW ? 'Wind quer: Die Rückwand gibt ihre Last an die Stützen ab' : 'Wind quer auf Dach und Stützen')
+                : (hasS ? 'Wind längs: Die Seitenwand drückt, das Dach verteilt die Kraft' : 'Wind längs auf Dach und Stützen');
+            if (!schmal) lab(g, info, 6, Hc - 22);
+            lab(g, `Verformung ${F}-fach überhöht · Stützen ${r.a}/${r.a}`, 6, Hc - 6);
+        }
+
+        // Erforderliche Stützenbreite über der Höhe für alle Windzonen und das andere System
+        function zeichneDiagramm(g, W, H) {
+            if (!S) return;
+            const { P } = S, xs = [];
+            for (let x = 2; x <= 3.5001; x += 0.1) xs.push(x);
+            const other = MODE === 'ein' ? 'str' : 'ein';
+            const series = ['1', '2', '3', '4'].map(z => ({ z, pts: xs.map(x => [x, windBeideRichtungen(Object.assign({}, windMitHoehe(P, x), { qp: WINDZONEN_QP[z] }), MODE).a]) }));
+            const cmp = xs.map(x => [x, windBeideRichtungen(windMitHoehe(P, x), other).a]);
+            const alle = series.reduce((acc, sr) => acc.concat(sr.pts), []).concat(cmp).map(p => p[1]).filter(Number.isFinite);
+            const ymax = Math.max(20, Math.ceil(Math.max.apply(null, alle.concat([0])) / 5) * 5), l = 40, r = 34, t = 18, bt = 32;
+            const X = x => l + (x - 2) / 1.5 * (W - l - r), Y = y => H - bt - Math.min(y, ymax) / ymax * (H - t - bt), schmal = W < 420;
+            g.font = '12px sans-serif'; g.strokeStyle = C.line; g.fillStyle = C.mut; g.lineWidth = 1;
+            const ys = ymax > 40 ? 10 : 5;
+            for (let y = 0; y <= ymax; y += ys) { g.beginPath(); g.moveTo(l, Y(y)); g.lineTo(W - r, Y(y)); g.stroke(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(y, l - 6, Y(y)); }
+            for (let x = 2; x <= 3.501; x += schmal ? 0.5 : 0.25) { g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(f(x, schmal ? 1 : 2), X(x), H - bt + 5); }
+            g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('a erf. in cm', l + 4, t - 12);
+            g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('H in m', W - r, H - bt - 3);
+            const line = (pts, c, w, dash) => {
+                g.setLineDash(dash || []); g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+                let on = false;
+                for (const [x, y] of pts) { if (!Number.isFinite(y)) { on = false; continue; } if (on) g.lineTo(X(x), Y(y)); else g.moveTo(X(x), Y(y)); on = true; }
+                g.stroke(); g.setLineDash([]);
+            };
+            const labs = [];
+            for (const sr of series) {
+                const cur = sr.z === P.windzone;
+                line(sr.pts, cur ? C.ink : '#94a3b8', cur ? 2.6 : 1.1);
+                const lp = sr.pts.slice().reverse().find(p => Number.isFinite(p[1]));
+                if (lp) labs.push([sr.z, cur, X(lp[0]) + 4, Y(lp[1])]);
+            }
+            labs.sort((p, q) => p[3] - q[3]);
+            let ly = -1e9;
+            for (const Lb of labs) { Lb[3] = Math.max(Lb[3], ly + 12); ly = Lb[3]; g.fillStyle = Lb[1] ? C.ink : C.mut; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('WZ' + Lb[0], Lb[2], Lb[3]); }
+            line(cmp, C.woodd, 1.8, [6, 4]);
+            const hx = P.H;
+            g.strokeStyle = C.red; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(hx), Y(0)); g.lineTo(X(hx), Y(ymax)); g.stroke();
+            const cy = windBeideRichtungen(P, MODE).a;
+            if (Number.isFinite(cy)) { g.fillStyle = C.red; g.beginPath(); g.arc(X(hx), Y(cy), 5, 0, 7); g.fill(); }
+        }
+
+        const kompakt = () => window.matchMedia('(max-width: 1023px) and (min-height: 560px) and (orientation: portrait)').matches;
+        const zAnsicht = responsiveCanvas($('cv'), W => (kompakt() ? Math.round(Math.min(240, Math.max(185, window.innerHeight * 0.27))) : (W < 600 ? 340 : 440)), zeichneAnsicht, { maxBreite: 1200 });
+        const zDia = responsiveCanvas($('cd'), W => (W < 500 ? 260 : 300), zeichneDiagramm, { maxBreite: 1200 });
+
+        // ---------- Ausgabe ----------
+        const balken = (t, e) => `<div class="vb-bar${e > 1 ? ' is-over' : ''}"><span>${t}</span><i><u style="width:${Number.isFinite(e) ? Math.min(100, Math.max(0, e * 100)).toFixed(1) : 0}%"></u></i><span>${Number.isFinite(e) ? Math.round(e * 100) + ' %' : '–'}</span></div>`;
+
+        function update() {
+            const P = eingaben(), ein = MODE === 'ein';
+            $('mEin').setAttribute('aria-pressed', String(ein)); $('mStr').setAttribute('aria-pressed', String(!ein));
+            $('mEin').classList.toggle('is-active', ein); $('mStr').classList.toggle('is-active', !ein);
+            $('vIso').setAttribute('aria-pressed', String(VIEW === 'iso')); $('vSec').setAttribute('aria-pressed', String(VIEW !== 'iso'));
+            $('vSide').textContent = SIDE === 'back' ? 'Blick von vorn' : 'Blick von hinten';
+            const CN = { blech: 'Trapezblech', psk: 'Doppelstegplatten', gruen: 'extensives Gründach', igruen: 'intensives Gründach', eigen: 'eigene Eindeckung' };
+            $('sum').textContent = `Eingestellt: ${RN[P.dach]}${P.dach === 'flach' ? '' : ' ' + P.alpha + '°'}, ${CN[$('cov').value]}, Dachtiefe ${f(P.T, 1)} m, ${P.n} Räder, Stützenabstand ≤ ${f(P.L, 1)} m, ${P.holz.name}, Schneelastzone ${$('zone').value}${P.waende !== 'offen' ? ', Wand ' + (P.phiW < 1 ? 'Lattung' : 'geschlossen') : ''}.`;
+            $('Ho').textContent = f(P.H, 2) + ' m'; $('alphao').textContent = P.alpha + '°'; $('To').textContent = f(P.T, 1) + ' m'; $('Lo').textContent = f(P.L, 1) + ' m';
+            $('no').textContent = P.n; $('po').textContent = f(P.p, 2) + ' m'; $('zuo').textContent = f(P.zu, 2) + ' m'; $('zoo').textContent = f(P.zo, 2) + ' m';
+            $('ano').textContent = f(P.an, 2) + ' m'; $('phio').textContent = P.phi + '°'; $('nSo').textContent = P.nS;
+            $('an').max = String(Math.max(0.6, P.H - 0.1));
+            $('wa').hidden = P.dach === 'flach'; $('wgE').hidden = $('cov').value !== 'eigen';
+            $('wwall').hidden = P.waende === 'offen'; $('wzo').hidden = P.wandBisDach; $('fstr').hidden = ein;
+
+            const AB = windBeideRichtungen(P, MODE), dir = P.richtung === 'm' ? AB.richtung : P.richtung;
+            const r = windWahl(P, dir, MODE), last = P.holz.stuetzen[P.holz.stuetzen.length - 1], rr = r || windNachweis(last, P, dir, MODE);
+            S = { P, r: rr, wahl: r, dir, AB };
+            const ae = dir === 'q' ? AB.q : AB.l;
+            $('rA').textContent = r ? `${r.a}/${r.a}` : '> ' + last;
+            $('rAm').textContent = `cm · ${P.holz.name} · ${P.richtung === 'm' ? 'maßgebend ' : ''}${dir === 'q' ? 'quer' : 'längs'} · rechnerisch ${f(ae, 1)} cm`;
+            if (ein) {
+                $('r2k').innerHTML = 'Einspannmoment M<sub>Ed</sub>'; $('r2').textContent = f(rr.mg.MEd, 1);
+                $('r2m').textContent = `kNm · Kopfverschiebung ${f(rr.w, 1)} mm ≤ ${f(rr.wGrenz, 0)} mm`;
+            } else {
+                $('r2k').textContent = 'Strebe s/s'; $('r2').textContent = rr.strebe ? `${rr.strebe.s}/${rr.strebe.s}` : '–';
+                $('r2m').textContent = `cm · Druckkraft ${f(rr.Smax, 1)} kN · Kopfverschiebung ${f(rr.w, 1)} mm`;
+            }
+            $('bars').innerHTML = balken('Tragfähigkeit', rr.eta) + balken('Kopfverschiebung', rr.etaW) + balken('Schlankheit λ/150', rr.K.lam / 150) + (ein ? '' : balken('Strebe', rr.strebe ? rr.Smax / rr.strebe.NRd : NaN));
+            $('mini').innerHTML = `Ausnutzung <b>${Math.round(rr.eta * 100)} %</b><br>w <b>${f(rr.w, 1)}</b> / ${f(rr.wGrenz, 0)} mm`;
+            let w = '';
+            if (!r) w = `Kein Querschnitt bis ${last}/${last} cm reicht – ${ein ? 'BSH wählen, Wand öffnen oder aussteifen' : 'mehr ausgesteifte Stützen oder Strebe höher anschließen'}.`;
+            else if (r.lk[2].NEd < 0 || (!ein && r.Z > 0)) w = ein ? 'Dach hebt bei Sog ab: Stützenfuß und Pfettenanschluss auf Zug verankern.' : 'Stützenfuß erhält Zug: Schwelle und Stütze im Fundament verankern.';
+            if (ein && r && r.a >= 16) w += (w ? ' ' : '') + 'Großes Einspannmoment: Stahlfuß bzw. Köcherfundament wird aufwendig.';
+            if (!ein && !rr.strebe) w += (w ? ' ' : '') + 'Strebe bis 16/16 nicht ausreichend.';
+            if (!ein && dir === 'q' && rr.c > P.T) w += (w ? ' ' : '') + `Strebenfuß (c = ${f(rr.c, 2)} m) liegt außerhalb der Stirnseite – Strebe steiler oder tiefer anschließen.`;
+            $('warn').textContent = w;
+
+            // Rechenweg
+            const L = rr.Ld, h = rr.h, g1 = rr.lk[0], K = rr.K, list = [];
+            list.push(`Böengeschwindigkeitsdruck: Windzone ${P.windzone}, Binnenland → <b>q<sub>p</sub> = ${f(P.qp)} kN/m²</b>`);
+            list.push(`Beiwerte: Dach c<sub>f</sub> = +${f(P.cfDruck)} (Druck) / ${f(P.cfSog)} (Sog), Reibung c<sub>fr</sub> = ${f(P.cfr)}; ${L.mitWand ? `Wand c<sub>p,net</sub> = ${P.phiW < 1 ? '1,3 · 0,7 = ' + f(WIND_VB.cpWand * P.phiW) : '1,3'}; ` : ''}Stütze c<sub>f</sub> = 2,0`);
+            list.push(`Anlage: ${f(P.G)} m lang, ${P.nF} Felder à ${f(P.Lf)} m, ${P.nP} Stützen; Dachfläche A = ${f(L.Ar, 1)} m²`);
+            const Fr = dir === 'q' ? L.FhQ : L.FhL;
+            list.push(`Horizontalkraft aus dem Dach: F<sub>Dach</sub> = (${dir === 'q' && L.sh > 0 ? f(P.cfDruck) + ' · sin ' + P.alpha + '° + ' : ''}${f(P.cfr)}) · q<sub>p</sub> · A = <b>${f(Fr, 2)} kN</b> für die ganze Anlage`);
+            if (ein) {
+                list.push(`Last auf eine Stütze (charakteristisch): Kopfkraft F = ${dir === 'q' ? 'F<sub>Dach</sub>' : '(F<sub>Dach</sub> + F<sub>Seitenwand</sub>)'} / ${P.nP} = <b>${f(h.Ph, 3)} kN</b>${dir === 'l' && L.mitSeiten ? ` <span class="vb-m">(F<sub>Seitenwand</sub> = ${f(L.FS, 2)} kN)</span>` : ''}` +
+                    h.ws.map(x => `; ${x[3]}: w = <b>${f(x[0], 2)} kN/m</b> von ${f(x[1])} bis ${f(x[2])} m`).join('') +
+                    (dir === 'q' && L.mitWand ? ` <span class="vb-m">(w<sub>Wand</sub> = c<sub>p,net</sub> · q<sub>p</sub> · L = ${f(WIND_VB.cpWand * P.phiW)} · ${f(P.qp)} · ${f(P.Lf)})</span>` : ''));
+                list.push(`Einspannmoment M<sub>k</sub> = F · H + Σ w · l · Hebel = <b>${f(rr.kr.M, 2)} kNm</b>, Querkraft V<sub>k</sub> = <b>${f(rr.kr.V, 2)} kN</b>; Bemessung M<sub>Ed</sub> = 1,5 · M<sub>k</sub> = <b>${f(g1.MEd, 2)} kNm</b>`);
+                list.push(`Normalkraft: G<sub>k</sub> = ${f(L.G, 2)} kN, S<sub>k</sub> = ${f(L.S, 2)} kN, W<sub>Druck</sub> = ${f(L.Wd, 2)} kN, W<sub>Sog</sub> = ${f(L.Wu, 2)} kN <span class="vb-m">(Einzugsfläche ${f(L.Av, 2)} m²)</span>`);
+                list.push(`Knicken: l<sub>k</sub> = 2 · H = ${f(K.sk)} m, i = a/√12 = ${f(K.i / 10, 2)} cm, λ = <b>${f(K.lam, 0)}</b>, k<sub>c</sub> = <b>${f(K.kc, 3)}</b>`);
+            } else {
+                list.push(`Gesamtkraft in Höhe Dach: F<sub>ges</sub> = F<sub>Dach</sub> + Wand ${f(h.wandF, 2)} + Stützen ${f(h.stuetzen, 2)} = <b>${f(h.gesamt, 2)} kN</b> <span class="vb-m">(Wand und Stützen: Anteil z<sub>m</sub>/H geht ins Dach, der Rest direkt in die Schwelle)</span>`);
+                list.push(`Je ausgesteifte Stütze: F = ${f(h.gesamt, 2)} / ${h.nS} = <b>${f(h.Ph, 2)} kN</b>, Bemessung F<sub>d</sub> = 1,5 · F = <b>${f(g1.Fd, 2)} kN</b>`);
+                list.push(`Moment am Strebenanschluss: M<sub>Ed</sub> = F<sub>d</sub> · (H − h<sub>S</sub>) = ${f(g1.Fd, 2)} · ${f(rr.k, 2)} = <b>${f(g1.MEd, 2)} kNm</b>`);
+                list.push(`Strebe: Auflagerkraft R = F<sub>d</sub> · H / h<sub>S</sub> = <b>${f(g1.R, 2)} kN</b>, Strebenkraft S = R / cos ${P.phi}° = <b>${f(rr.Smax, 2)} kN</b> (Druck), Länge ${f(rr.ls, 2)} m, Fuß im Abstand c = ${f(rr.c, 2)} m`);
+                list.push(`Knicken Stütze: l<sub>k</sub> ≈ max(h<sub>S</sub>; 2 · (H − h<sub>S</sub>)) = ${f(K.sk)} m, λ = <b>${f(K.lam, 0)}</b>, k<sub>c</sub> = <b>${f(K.kc, 3)}</b>`);
+            }
+            const gg = rr.mg;
+            list.push(`Interaktion maßgebend (${gg.n}): ${gg.zug ? 'σ<sub>t,d</sub>/f<sub>t,0,d</sub>' : 'σ<sub>c,d</sub>/(k<sub>c</sub> · f<sub>c,0,d</sub>)'} + σ<sub>m,d</sub>/f<sub>m,d</sub> = ${f(Math.abs(gg.sc), 2)}/${gg.zug ? f(gg.ft, 1) : '(' + f(K.kc, 3) + ' · ' + f(gg.fc, 1) + ')'} + ${f(gg.sm, 2)}/${f(gg.fm, 1)} = <b>${f(gg.e, 2)}</b> ${gg.e <= 1 ? '≤ 1' : '> 1'}`);
+            list.push(ein
+                ? `Kopfverschiebung: w = (F · H³/3 + Σ Wandanteile) / EI = <b>${f(rr.w, 1)} mm</b> ${rr.w <= rr.wGrenz ? '≤' : '>'} H/${P.grenze} = ${f(rr.wGrenz, 1)} mm <span class="vb-m">(EI = ${f(rr.EI, 0)} kNm²)</span>`
+                : `Kopfverschiebung: w = F · (H − h<sub>S</sub>)² · H / (3 EI) = <b>${f(rr.w, 1)} mm</b> ${rr.w <= rr.wGrenz ? '≤' : '>'} H/${P.grenze} = ${f(rr.wGrenz, 1)} mm`);
+            if (!ein && rr.strebe) list.push(`Strebe ${rr.strebe.s}/${rr.strebe.s}: λ = ${f(rr.strebe.lam, 0)}, k<sub>c</sub> = ${f(rr.strebe.kc, 3)}, N<sub>Rd</sub> = <b>${f(rr.strebe.NRd, 1)} kN</b> ≥ S = ${f(rr.Smax, 1)} kN`);
+            list.push(`Gewählt <b>${r ? r.a + '/' + r.a : '–'} cm</b>, Richtung ${DN[dir]}.`);
+            $('rw').innerHTML = list.map(x => `<li>${x}</li>`).join('');
+
+            $('lk').innerHTML = `<thead><tr><th>Lastfall</th><th class="vb-n">N<sub>Ed</sub></th><th class="vb-n">${ein ? 'M<sub>Ed</sub> Fuß' : 'M<sub>Ed</sub> Strebe'}</th><th class="vb-n">Ausnutzung</th></tr></thead><tbody>` +
+                rr.lk.map(x => `<tr class="${x === gg ? 'is-on' : ''}"><td>${x.n}<br><span class="text-xs text-slate-500 font-normal">${x.f}</span></td><td class="vb-n">${f(x.NEd, 1)} kN${x.NEd < 0 ? ' (Zug)' : ''}</td><td class="vb-n">${f(x.MEd, 2)} kNm</td><td class="vb-n">${Math.round(x.e * 100)} %</td></tr>`).join('') + '</tbody>';
+            $('fh').textContent = ein ? 'Kräfte am Stützenfuß (für Stahlfuß und Fundament)' : 'Kräfte an Strebe und Schwelle';
+            const Nmax = Math.max.apply(null, rr.lk.map(x => x.NEd)), Nmin = rr.lk[2].NEd;
+            const zeilen = ein ? [
+                ['Einspannmoment M<sub>Ed</sub>', f(Math.max.apply(null, rr.lk.map(x => x.MEd)), 2) + ' kNm'],
+                ['Querkraft V<sub>Ed</sub>', f(Math.max.apply(null, rr.lk.map(x => x.VEd)), 2) + ' kN'],
+                ['Druckkraft N<sub>Ed,max</sub>', f(Nmax, 1) + ' kN'],
+                ['N<sub>Ed,min</sub> (LK 3, Sog)', f(Nmin, 1) + ' kN' + (Nmin < 0 ? ' → Zug, verankern' : '')]
+            ] : [
+                ['Druckkraft der Strebe S<sub>Ed</sub>', f(rr.Smax, 1) + ' kN'],
+                ['Strebe gewählt', rr.strebe ? rr.strebe.s + '/' + rr.strebe.s + ' cm' : '–'],
+                ['Horizontalkraft in die Schwelle H<sub>Ed</sub>', f(rr.Hd, 1) + ' kN'],
+                ['Vertikalkraft am Stützenfuß', rr.Z > 0 ? f(rr.Z, 1) + ' kN Zug → verankern' : f(-rr.Z, 1) + ' kN Druck'],
+                ['Abstand Strebenfuß c', f(rr.c, 2) + ' m']
+            ];
+            $('fp').innerHTML = '<tbody>' + zeilen.map(z => `<tr><td>${z[0]}</td><td class="vb-n">${z[1]}</td></tr>`).join('') + '</tbody>';
+            const Fq = L.FhQ + L.FW + P.nP * L.wP * P.H, Fl = L.FhL + L.FS + P.nP * L.wP * P.H;
+            $('an2').innerHTML = `<tbody><tr><td>Stützen (${P.reihen} Reihen · ${P.nF + 1})</td><td class="vb-n">${P.nP}</td></tr><tr><td>Windkraft quer, ganze Anlage (charakteristisch)</td><td class="vb-n">${f(Fq, 1)} kN</td></tr><tr><td>Windkraft längs, ganze Anlage (charakteristisch)</td><td class="vb-n">${f(Fl, 1)} kN</td></tr><tr><td>Rechnerisch nötig quer / längs</td><td class="vb-n">${f(AB.q, 1)} / ${f(AB.l, 1)} cm</td></tr></tbody>`;
+            $('qs').innerHTML = '<thead><tr><th>a/a</th><th class="vb-n">Tragfähigkeit</th><th class="vb-n">w in mm</th><th class="vb-n">λ</th><th>reicht?</th></tr></thead><tbody>' +
+                P.holz.stuetzen.map(a => {
+                    const c = windNachweis(a, P, dir, MODE), why = c.ok ? (P.konstruktiv && a < 12 ? 'konstruktiv zu klein' : 'ja') : c.K.lam > 150 ? 'zu schlank' : c.eta > 1 ? 'Tragfähigkeit' : 'Verformung';
+                    return `<tr class="${r && a === r.a ? 'is-on' : ''}"><td>${a}/${a}</td><td class="vb-n">${Math.round(c.eta * 100)} %</td><td class="vb-n">${f(c.w, 1)} / ${f(c.wGrenz, 0)}</td><td class="vb-n">${f(c.K.lam, 0)}</td><td>${why}</td></tr>`;
+                }).join('') + '</tbody>';
+            zAnsicht.zeichne(); zDia.zeichne();
+        }
+
+        // ---------- Projektprotokoll ----------
+        function zeigeVarianten() {
+            $('vCount').textContent = varianten.length;
+            $('btnExport').disabled = varianten.length === 0;
+            $('btnLeeren').disabled = varianten.length === 0;
+            $('vlist').innerHTML = varianten.length
+                ? '<thead><tr><th>Nr.</th><th>System und Wind</th><th class="vb-n">H</th><th class="vb-n">Stütze</th><th class="vb-n">Ausnutzung</th><th class="vb-n">Kopfverschiebung</th></tr></thead><tbody>' +
+                  varianten.map((v, i) => `<tr><td>${i + 1}</td><td>${v.kurz}</td><td class="vb-n">${v.H}</td><td class="vb-n">${v.stuetze}</td><td class="vb-n">${v.eta}</td><td class="vb-n">${v.w}</td></tr>`).join('') + '</tbody>'
+                : '<tbody><tr><td class="text-slate-400">Noch keine Variante gemerkt.</td></tr></tbody>';
+        }
+        function merkeVariante() {
+            if (!S) return;
+            const { P, r, wahl, dir, AB } = S, ein = r.system === 'ein';
+            const system = ein ? 'eingespannt' : 'Strebe mit Schwelle';
+            const fuss = ein
+                ? `Fußpunkt: M_Ed = ${f(Math.max.apply(null, r.lk.map(x => x.MEd)), 2)} kNm, V_Ed = ${f(Math.max.apply(null, r.lk.map(x => x.VEd)), 2)} kN, N_Ed,min = ${f(r.lk[2].NEd, 1)} kN`
+                : `Strebe ${r.strebe ? r.strebe.s + '/' + r.strebe.s + ' cm' : '–'}, S_Ed = ${f(r.Smax, 1)} kN, Anschlusshöhe ${f(P.an, 2)} m, Neigung ${P.phi}°`;
+            varianten.push({
+                zeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
+                aufgabe: `Stütze ${system}, Windzone ${P.windzone}, ${WN[P.waende]}, ${RN[P.dach]}${P.dach === 'flach' ? '' : ' ' + P.alpha + '°'}, Dachtiefe ${f(P.T, 1)} m, ${P.holz.lang}`,
+                details: [
+                    `Stützenhöhe H = ${f(P.H, 2)} m, ${P.n} Räder, ${P.nF} Felder à ${f(P.Lf, 2)} m, ${P.nP} Stützen`,
+                    `Stütze ${wahl ? wahl.a + '/' + wahl.a + ' cm' : '> ' + P.holz.stuetzen[P.holz.stuetzen.length - 1] + ' cm'} (Wind ${dir === 'q' ? 'quer' : 'längs'}; rechnerisch quer ${f(AB.q, 1)} cm, längs ${f(AB.l, 1)} cm)`,
+                    `Tragfähigkeit ${Math.round(r.eta * 100)} %, Kopfverschiebung ${f(r.w, 1)} mm von ${f(r.wGrenz, 0)} mm`,
+                    fuss
+                ],
+                kurz: `${system}, WZ ${P.windzone}, ${WN[P.waende]}, ${P.holz.name}`,
+                H: `${f(P.H, 2)} m`,
+                stuetze: wahl ? `${wahl.a}/${wahl.a}` : '–',
+                eta: `${Math.round(r.eta * 100)} %`,
+                w: `${f(r.w, 1)} mm`
+            });
+            zeigeVarianten();
+            fortschritt.save();
+        }
+
+        // ---------- Übernahme aus Modul 9 (Adresse ?von=9&roof=…) ----------
+        function uebernehmeAusModul9() {
+            const q = new URLSearchParams(window.location.search);
+            if (q.get('von') !== '9') return;
+            const felder = ['roof', 'alpha', 'T', 'L', 'n', 'p', 'cov', 'gE', 'gUK', 'zone', 'alt', 'mat', 'H'];
+            let n = 0;
+            felder.forEach(id => {
+                const v = q.get(id), el = $(id);
+                if (v === null || !el) return;
+                if (el.tagName === 'SELECT') { if (Array.prototype.some.call(el.options, o => o.value === v)) { el.value = v; n++; } }
+                else if (Number.isFinite(parseFloat(v))) { el.value = v; n++; }
+            });
+            if (!n) return;
+            const note = $('importNote');
+            note.textContent = `Aus Modul 9 übernommen: Dach, Dachlasten, Anlage, Holz und Stützenhöhe H = ${f(+$('H').value, 2)} m, Stützenabstand L = ${f(+$('L').value, 1)} m. Windzone und Wände hier einstellen.`;
+            note.classList.remove('hidden');
+        }
+
+        // ---------- Start ----------
+        const fortschritt = initLearningProgress(10, {
+            capture: () => ({ MODE, VIEW, SIDE, varianten }),
+            restore: state => {
+                if (state) {
+                    if (state.MODE === 'ein' || state.MODE === 'str') MODE = state.MODE;
+                    if (state.VIEW === 'iso' || state.VIEW === 'sec') VIEW = state.VIEW;
+                    if (state.SIDE === 'back' || state.SIDE === 'front') SIDE = state.SIDE;
+                }
+                varianten = Array.isArray(state && state.varianten) ? state.varianten : [];
+                zeigeVarianten();
+                update();
+            }
+        });
+        uebernehmeAusModul9();   // nach dem Wiederherstellen, damit die Übergabe gilt
+        IDS.forEach(id => {
+            const el = $(id);
+            el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', update);
+        });
+        const setze = fn => () => { fn(); update(); fortschritt.save(); };
+        $('mEin').addEventListener('click', setze(() => { MODE = 'ein'; }));
+        $('mStr').addEventListener('click', setze(() => { MODE = 'str'; }));
+        $('vIso').addEventListener('click', setze(() => { VIEW = 'iso'; }));
+        $('vSec').addEventListener('click', setze(() => { VIEW = 'sec'; }));
+        $('vSide').addEventListener('click', setze(() => { SIDE = SIDE === 'back' ? 'front' : 'back'; }));
+        $('frm').addEventListener('submit', e => e.preventDefault());
+        $('rstBtn').addEventListener('click', () => { $('frm').reset(); setTimeout(() => { update(); fortschritt.save(); }, 0); });
+        $('btnMerken').addEventListener('click', merkeVariante);
+        $('btnLeeren').addEventListener('click', () => { varianten = []; zeigeVarianten(); fortschritt.save(); });
+        $('btnExport').addEventListener('click', () => exportProtocol(10, 'Stütze unter Wind', $('studentName10').value, varianten,
+            { kopf: 'Projektprotokoll', eintrag: 'Variante', datei: 'projektprotokoll' }));
+        zeigeVarianten();
+        update();
+    })();
+    </script>
+</body>
+</html>

@@ -4,7 +4,7 @@ Interaktive Statik- und Mechanik-Lernmodule für die Fachoberschule (FOS 12, Hes
 
 ## Module
 
-- `index.html` – Startseite mit den acht Lernmodulen
+- `index.html` – Startseite mit den acht Lernmodulen und den Projektwerkzeugen „Fahrradunterstand“ (Modul 9 und 10)
 - `modul-1-kraefteaddition.html` – Kräfteaddition, Vektorzerlegung und schräge Last auf einer Fläche
 - `modul-2-hebelgesetz.html` – Hebelgesetz, Drehmomente und interaktive Wippe
 - `modul-3-lastannahme.html` – Lastannahme für Decken: Eigengewicht aus dem Schichtaufbau (bei Holzbalkendecken auch Dämmung oder Schüttung zwischen den Balken mit dem Gefachanteil (e − b) / e), Gründach und Dachgarten mit wassergesättigten Schichten nach FLL, Nutzlast und Trennwandzuschlag nach DIN EN 1991-1-1 mit NA, Umrechnung auf die Streckenlast eines Balkens bzw. 1-m-Deckenstreifens, Übergabe an Modul 4
@@ -13,6 +13,12 @@ Interaktive Statik- und Mechanik-Lernmodule für die Fachoberschule (FOS 12, Hes
 - `modul-6-spannungsnachweis.html` – Querschnittswerte und Biegespannungsnachweis, standardmäßig mit Bemessungswerten nach Eurocode (umschaltbar auf zulässige Spannungen)
 - `modul-7-durchlauftraeger.html` – Selbstlernmodul Durchlaufträger: Schritt-für-Schritt-Anleitung mit Grafiken (Vergleich mit Einfeldträgern, statische Unbestimmtheit, Lastaufteilung, Zugseite und Bewehrung, Idee der Dreimomentengleichung) und Beiwert-Tabelle, Übung mit Selbstkontrolle und Rechner für Zwei- und Dreifeldträger mit eigenen Stützweiten und Lasten
 - `modul-8-pruefungsaufgaben.html` – Prüfungsaufgaben: zufällige Aufgaben im Stil der Abschlussprüfung, komplett (Lastannahme einer Holzbalken- oder Stahlbetondecke, Bemessungswerte, Tragsystem und Stützweiten aus Grundriss und Schnitt, Auflagerkräfte, Schnittgrößen, V- und M-Verlauf) oder nur einzelne Teile; Grundriss und Schnitt A–A im selben Maßstab mit Maßen nach DIN 1356 (Einfeldträger, Kragarm links, rechts oder beidseitig als Balkon, tragende Innenwand mit Nachbarraum), daraus das statische System erkennen, l_eff aus lichter Weite und Wanddicken und l_K = ü + t/2 bestimmen; Balkon mit eigener Nutzlast (Kategorie Z); Aufgaben mit den Operatoren der Abschlussprüfung formuliert (Operatorenliste des Hessischen Kultusministeriums, Bautechnik, Stand August 2026) und mit deren Definition und Anforderungsbereich; Detail des Deckenaufbaus als Schnittzeichnung (Schichten mit Baustoff und Dicke, bei der Holzbalkendecke mit Balken, Gefachfüllung und Achsabstand e), Wichten wahlweise angegeben oder selbst nachzuschlagen wie in der Prüfung, Lösung und Lösungsweg je Teilaufgabe zum Aufdecken, Freikörperbild zu den Auflagerkräften, Hinweise auf typische Fehler, Aufgabencode zum Wiederholen derselben Aufgabe (z. B. im Plenum, auch als Adresse `?code=…`)
+- `modul-9-pfette-stuetzen.html` – Projektwerkzeug Pfette und Stützen (Vorplanung des Fahrradunterstands): Dachform (Flach-, Pult- oder Satteldach), Eindeckung, Schneelastzone und Geländehöhe wählen, daraus g_k, q_k (Schnee nach DIN EN 1991-1-3 mit NA) und E_d = 1,35 · g_k + 1,5 · q_k; Pfettenquerschnitt b/h aus Biegung, Durchbiegung (L/300 oder L/200, wahlweise mit Kriechen) und Schub nach DIN EN 1995-1-1 vorbemessen, Stützen auf Knicken und Querdruck an der Pfette; Zeichnungen der Ansicht, der Querschnitte und der Ausnutzung über die Spannweite, Tabellen der Stützen und der Anlage, Varianten im Projektprotokoll vergleichen und exportieren; übergibt die Eingaben an Modul 10
+- `modul-10-stuetze-wind.html` – Projektwerkzeug Stütze unter Wind: Windzone (Geschwindigkeitsdruck q_p nach DIN EN 1991-1-4 mit NA, vereinfacht), Wände (offen, Rückwand, Rück- und Seitenwände) und Windrichtung wählen; eingespannte Kragstütze mit Einspannmoment M_Ed, Interaktion Druck und Biegung mit Knicken und Kopfverschiebung (H/150 oder H/100) oder alternativ Stütze mit Strebe und Schwelle; räumliche Ansicht und Schnitt A–A mit Windlasten, Verformung und Momentenlinie, Tabellen der Lastfälle und Lastanteile, Projektprotokoll; übernimmt die Eingaben aus Modul 9 (`?von=9&…`)
+
+## Projekt Fahrradunterstand
+
+Modul 9 und 10 sind Werkzeuge für die Vorplanung im Projektunterricht: Die Schülerinnen und Schüler schätzen damit grob ab, welche Holzquerschnitte für Pfetten und Stützen eines Fahrradunterstands nötig sind, und vergleichen Varianten (Spannweite, Dachform, Eindeckung, Holzart, Aussteifung). Die Ergebnisse sind auf übliche Querschnitte gerundet und ersetzen keine Tragwerksplanung. Die Kennwerte stehen mit Quellen in `statik-core.js` (`HOLZ_VB`, `HOLZBAU_VB`, `SCHNEELASTZONEN`, `WINDZONEN_QP`, `WIND_DACH_CF`, `WIND_VB`); vereinfachte oder noch zu prüfende Annahmen nennt jede Seite im Abschnitt „Annahmen“.
 
 ## Unterricht
 
@@ -30,7 +36,7 @@ Im Diagrammquiz lassen sich Antwortkarten per Tastatur auswählen. Screenreader 
 
 ## Lokaler Fortschritt
 
-In jedem Modul kann **Fortschritt speichern** aktiviert werden. Dann speichert das Labor die Eingaben und abgeschlossenen Übungsversuche lokal im Browser. Die Daten verlassen das Gerät nicht und enthalten nicht den optionalen Namen aus dem Protokoll-Export. Über **Daten löschen** lässt sich der gespeicherte Stand des jeweiligen Moduls entfernen; das Abwählen der Speicheroption pausiert weitere Schreibvorgänge.
+In jedem Modul kann **Fortschritt speichern** aktiviert werden. Dann speichert das Labor die Eingaben und abgeschlossenen Übungsversuche lokal im Browser. Die Daten verlassen das Gerät nicht und enthalten nicht den optionalen Namen aus dem Protokoll-Export. Über **Daten löschen** lässt sich der gespeicherte Stand des jeweiligen Moduls entfernen; das Abwählen der Speicheroption pausiert weitere Schreibvorgänge. In Modul 9 und 10 gehören auch die gemerkten Varianten des Projektprotokolls dazu; ohne Speicheroption bleiben sie bis zum Neuladen der Seite erhalten.
 
 Seit Labor 3.0 ist die Lastannahme Modul 3, die bisherigen Module 3 bis 6 sind zu 4 bis 7 geworden. Ein in Labor 2.x gespeicherter Stand wird beim ersten Öffnen einer Seite einmalig zur neuen Modulnummer umgezogen.
 
@@ -62,6 +68,8 @@ Die Tests prüfen den gemeinsamen Statik-Rechenkern gegen bekannte Tabellenwerte
    - `modul-6-spannungsnachweis.html`
    - `modul-7-durchlauftraeger.html`
    - `modul-8-pruefungsaufgaben.html`
+   - `modul-9-pfette-stuetzen.html`
+   - `modul-10-stuetze-wind.html`
    - `tailwind.min.css`
    - `labor.css` und `labor.js`
    - `statik-core.js`
@@ -91,11 +99,12 @@ Schema: kleine Verbesserungen und Fehlerbehebungen erhöhen die Unterversion (1.
 
 ## Gemeinsame Bausteine
 
-- `labor.css` und `labor.js` – Modulfarben, Präsentationsmodus, Vollbild für Zeichnungen, mitwachsende Zeichenflächen, Touch-Bedienung, Zahlenformatierung, Farben und Schraffuren der Schichten im Deckenschnitt (`schichtFlaeche`, Modul 3 und 8), Protokoll-Export und lokales Speichern des Lernfortschritts
-- `statik-core.js` – gemeinsamer Rechenkern: Kräfteaddition für Modul 1, Hebelgesetz und Übungsaufgaben für Modul 2, Einfeldträger mit Feld- und Stützmomenten für Modul 4 und 5, Querschnittswerte, Biegespannung, Eurocode-Kennwerte (`WERKSTOFFE_EC`, `KMOD`, `bemessungsfestigkeit`), Nachweis mit gerundeten Werten und Übungsmomente (`spannungsnachweis`, `uebungsmomentSpannung`) für Modul 6, Durchlaufträger für Modul 7 (Durchlaufträger über die Dreimomentengleichung, Übungsaufgaben, Feldmoment bei V = 0 und Rechenweg mit Zahlen `rechenwegEinfeldtraeger` für Modul 4), Lastannahme für Modul 3 (Baustoff-, Nutzlast- und Trennwandtabellen, `berechneDeckenlast`), Prüfungsaufgaben für Modul 8 (Zufall aus einem Startwert, Aufgabencode mit Prüfzeichen, wirksame Stützweite `wirksameStuetzweite`, Tragsituation aus Grundriss und Schnitt `erzeugeTragsituation`, `erzeugePruefungsaufgabe`) sowie getestete Validierungs-, Quiz- und Übergabehelfer
+- `labor.css` und `labor.js` – Modulfarben, Präsentationsmodus, Vollbild für Zeichnungen, mitwachsende Zeichenflächen, Touch-Bedienung, Zahlenformatierung, Farben und Schraffuren der Schichten im Deckenschnitt (`schichtFlaeche`, Modul 3 und 8), Protokoll-Export (mit eigenen Überschriften, z. B. als Projektprotokoll in Modul 9 und 10), lokales Speichern des Lernfortschritts, tiefgestellte Indizes im Canvas mit hellem Umriss (`fillTextSub`) und das Layout der Projektwerkzeuge (`vb-…`, auf dem Handy mit mitlaufender Ergebnisleiste)
+- `statik-core.js` – gemeinsamer Rechenkern: Kräfteaddition für Modul 1, Hebelgesetz und Übungsaufgaben für Modul 2, Einfeldträger mit Feld- und Stützmomenten für Modul 4 und 5, Querschnittswerte, Biegespannung, Eurocode-Kennwerte (`WERKSTOFFE_EC`, `KMOD`, `bemessungsfestigkeit`), Nachweis mit gerundeten Werten und Übungsmomente (`spannungsnachweis`, `uebungsmomentSpannung`) für Modul 6, Durchlaufträger für Modul 7 (Durchlaufträger über die Dreimomentengleichung, Übungsaufgaben, Feldmoment bei V = 0 und Rechenweg mit Zahlen `rechenwegEinfeldtraeger` für Modul 4), Lastannahme für Modul 3 (Baustoff-, Nutzlast- und Trennwandtabellen, `berechneDeckenlast`), Prüfungsaufgaben für Modul 8 (Zufall aus einem Startwert, Aufgabencode mit Prüfzeichen, wirksame Stützweite `wirksameStuetzweite`, Tragsituation aus Grundriss und Schnitt `erzeugeTragsituation`, `erzeugePruefungsaufgabe`), Holzbau-Vorbemessung für Modul 9 (Schneelast `schneelastBoden`, Knickbeiwert `knickbeiwertHolz`, `bemessePfette`, `bemesseStuetzeVertikal`) und Modul 10 (Windlasten `windSystem`, `windLasten`, `windHorizontal`, Nachweis `windNachweis`, `windWahl`) sowie getestete Validierungs-, Quiz- und Übergabehelfer
 - `src/tailwind.css`, `tailwind.config.js`, `package.json` und `package-lock.json` – CSS-Build-Konfiguration für die Entwicklung
 - `version.js` – Versionsnummern und Aktualisierungsdatum aller Module und der Startseite
 - `tests/statik-core.test.js` – automatisierte Tests des Statik-Rechenkerns (einschließlich Biegelinie und Momentennullpunkten für die Grafiken in Modul 7)
+- `tests/holzbau.test.js` – Handrechnungen zur Holzbau-Vorbemessung in Modul 9 und 10 (Schneelast, Knickbeiwert, Pfette, Stütze, Windlasten, Kragstütze und Strebe)
 - `tests/labor.test.js` – Tests der Zahlenformatierung `fmt()` (Dezimalkomma, kaufmännische Rundung, keine „−0“)
 - `tests/version.test.js` – prüft Versionsangaben und den Cache-Schutz von `version.js`
 - `tests/cache.test.js` und `tools/cache-version.js` – Cache-Schutz der übrigen CSS- und JS-Dateien über Prüfsummen, Fehlermeldung bei Ladefehlern, keine Syntax, die ältere Handy-Browser ablehnen

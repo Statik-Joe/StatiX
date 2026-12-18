@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modul 9: Pfette und Stützen | Bautechnik-Labor</title>
+    <script>
+        // Ladefehler sichtbar machen: Fehlt ein Skript oder bricht es ab (z. B. weil der Browser eine alte Datei aus
+        // dem Cache nimmt), bleiben sonst Zeichnungen und Ergebnisse kommentarlos leer („Script error“ am Handy).
+        // Bewusst einfache Schreibweise und eigene Stile, damit es auch ohne labor.js/labor.css und in alten Browsern läuft.
+        (function () {
+            var gezeigt = false;
+            function zeige() {
+                if (gezeigt) return;
+                gezeigt = true;
+                function einfuegen() {
+                    var box = document.createElement('div');
+                    box.className = 'lab-ladefehler';
+                    box.setAttribute('role', 'alert');
+                    box.style.cssText = 'margin:8px;padding:10px 14px;border:2px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#78350f;font:15px/1.4 sans-serif;';
+                    box.textContent = '⚠️ Auf dieser Seite ist ein Fehler aufgetreten – Zeichnungen oder Ergebnisse können fehlen. Bitte die Seite neu laden. Hilft das nicht, die Browserdaten (Cache) für diese Seite löschen oder einen anderen Browser verwenden.';
+                    document.body.insertBefore(box, document.body.firstChild);
+                }
+                if (document.body) einfuegen(); else document.addEventListener('DOMContentLoaded', einfuegen);
+            }
+            window.addEventListener('error', function (e) {
+                if (e && e.message && /ResizeObserver/.test(e.message)) return;   // harmlose Meldung des Browsers
+                zeige();
+            }, true);   // true: auch nicht ladbare Skript- und Stildateien melden
+        })();
+    </script>
+    <link rel="stylesheet" href="tailwind.min.css?v=f7e920f8e7">
+    <link rel="stylesheet" href="labor.css?v=5af049388c">
+</head>
+<body data-modul="9" class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
+    <div class="max-w-7xl mx-auto bg-white p-6 rounded-2xl shadow-xl border border-slate-100">
+
+        <!-- Header inkl. Navigation -->
+        <header class="mb-6 border-b pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
+                    <a href="index.html" class="lab-back">
+                        <span>&larr;</span> Zurück zum Menü
+                    </a>
+                    <span class="lab-badge">Modul 9</span>
+                </div>
+                <h1 class="text-3xl font-extrabold text-slate-800">Pfette und Stützen</h1>
+                <p class="text-sm text-slate-500 mt-1">Wie dick wird die Pfette? Vorbemessung einer Pfette als Einfeldträger auf zwei Stützen, dazu eine grobe Stützenbemessung – für einen Fahrradunterstand mit bis zu 20 Rädern, Holzbau vereinfacht nach EC 5.</p>
+            </div>
+        </header>
+
+        <p class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-6">
+            💡 <strong>Projekt Fahrradunterstand:</strong> Mit diesem Werkzeug schätzt ihr Holzquerschnitte für die Vorplanung ab und vergleicht Varianten (Dachform, Eindeckung, Spannweite, KVH oder BSH). Es ersetzt keine geprüfte Statik. Wind ist hier nicht berücksichtigt – dafür gibt es <a href="modul-10-stuetze-wind.html" class="font-bold underline">Modul 10: Stütze unter Wind</a>.
+        </p>
+
+        <div class="vb-layout">
+            <div class="vb-rechts">
+                <!-- Ergebnis, Zeichnung (auf dem Handy hochkant oben feststehend) -->
+                <section class="vb-out" aria-label="Spannweite und Ergebnis">
+                    <div class="vb-span">
+                        <label for="L" class="block text-sm font-bold text-slate-600">Spannweite L (Achsabstand der Stützen)</label>
+                        <div class="vb-sv"><input type="range" id="L" min="0" max="5" step="0.05" value="3.5"><output id="Lo" for="L">3,50 m</output></div>
+                    </div>
+                    <div class="vb-res">
+                        <div class="vb-big"><span class="vb-k">Pfette b/h</span><b id="rP">–</b><span class="vb-s" id="rPm"></span></div>
+                        <div class="vb-big"><span class="vb-k">Stütze a/a</span><b id="rS">–</b><span class="vb-s" id="rSm"></span></div>
+                        <div class="vb-bars" id="bars" aria-label="Ausnutzung der Nachweise"></div>
+                        <div class="vb-mini" id="mini"></div>
+                    </div>
+                    <div class="vb-fig">
+                        <canvas id="cv" width="900" height="400" data-responsive="1" role="img" aria-label="Maßstäbliche Ansicht eines Feldes: zwei Stützen, Pfette, Sparren im Schnitt, Bemessungslast und Fahrräder"></canvas>
+                    </div>
+                    <p class="vb-warn" id="warn" role="status" aria-live="polite"></p>
+                </section>
+
+                <!-- Rechenweg Pfette -->
+                <div class="vb-rw bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <span class="lab-bar"></span>
+                        Rechenweg – Pfette
+                    </h3>
+                    <div class="bg-white p-4 rounded-lg border border-slate-200">
+                        <ol class="vb-rw-list" id="rw"></ol>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Eingaben -->
+            <aside class="vb-ctl space-y-4" aria-label="Eingaben">
+                <div class="p-4 bg-teal-50/70 rounded-xl border border-teal-100 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-teal-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-teal-500 rounded-full"></span>Dach</h3>
+                    <div>
+                        <label for="roof" class="block text-xs font-bold text-slate-500 mb-1">Dachform</label>
+                        <select id="roof" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="flach">Flachdach (ca. 3°)</option>
+                            <option value="pult" selected>Pultdach</option>
+                            <option value="sattel">Satteldach (mit Firstpfette)</option>
+                        </select>
+                    </div>
+                    <div id="wa">
+                        <label for="alpha" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Dachneigung α</span><span id="alphao" class="text-teal-700 font-bold"></span></label>
+                        <input type="range" id="alpha" min="3" max="30" step="1" value="10" class="w-full">
+                    </div>
+                    <div id="wpf">
+                        <label for="pf" class="block text-xs font-bold text-slate-500 mb-1">Berechnete Pfette</label>
+                        <select id="pf" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="first">Firstpfette (maßgebend)</option>
+                            <option value="fuss">Fußpfette</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="T" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Dachtiefe T (Grundriss)</span><span id="To" class="text-teal-700 font-bold"></span></label>
+                        <input type="range" id="T" min="1.5" max="4" step="0.1" value="2.5" class="w-full">
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="eman"><span>Einzugsbreite selbst eingeben</span></label>
+                    <div id="wev">
+                        <label for="ev" class="block text-xs font-bold text-slate-500 mb-1">Einzugsbreite e [m]</label>
+                        <input type="number" id="ev" min="0.2" max="4" step="0.05" value="1.25" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                    </div>
+                    <p class="text-xs text-slate-500" id="einfo"></p>
+                </div>
+
+                <div class="p-4 bg-rose-50/70 rounded-xl border border-rose-100 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-rose-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-rose-500 rounded-full"></span>Lasten</h3>
+                    <div>
+                        <label for="cov" class="block text-xs font-bold text-slate-500 mb-1">Dacheindeckung</label>
+                        <select id="cov" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="blech">Trapezblech – 0,10 kN/m²</option>
+                            <option value="psk">Doppelstegplatten PC – 0,05 kN/m²</option>
+                            <option value="gruen">Extensives Gründach – 1,50 kN/m²</option>
+                            <option value="igruen">Intensives Gründach (ab ca. 25 cm Substrat) – 4,00 kN/m²</option>
+                            <option value="eigen">Eigener Wert</option>
+                        </select>
+                    </div>
+                    <div id="wgE">
+                        <label for="gE" class="block text-xs font-bold text-slate-500 mb-1">Eindeckung g<sub>E</sub> [kN/m²]</label>
+                        <input type="number" id="gE" min="0" max="5" step="0.05" value="0.3" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                    </div>
+                    <div>
+                        <label for="gUK" class="block text-xs font-bold text-slate-500 mb-1">Sparren, Lattung/Schalung g<sub>UK</sub> [kN/m²]</label>
+                        <input type="number" id="gUK" min="0" max="2" step="0.05" value="0.15" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="zone" class="block text-xs font-bold text-slate-500 mb-1">Schneelastzone</label>
+                            <select id="zone" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"><option>1</option><option>1a</option><option selected>2</option><option>2a</option><option>3</option></select>
+                        </div>
+                        <div>
+                            <label for="alt" class="block text-xs font-bold text-slate-500 mb-1">Geländehöhe [m ü. NN]</label>
+                            <input type="number" id="alt" min="0" max="1000" step="10" value="300" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500" id="skinfo"></p>
+                </div>
+
+                <div class="p-4 bg-orange-50/70 rounded-xl border border-orange-100 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-orange-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-orange-500 rounded-full"></span>Material und Nachweise</h3>
+                    <div>
+                        <label for="mat" class="block text-xs font-bold text-slate-500 mb-1">Holz</label>
+                        <select id="mat" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="C24">KVH C24 (Vollholz)</option>
+                            <option value="GL24h">BSH GL24h (Brettschichtholz)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="b" class="block text-xs font-bold text-slate-500 mb-1">Breite b der Pfette</label>
+                            <select id="b" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="lim" class="block text-xs font-bold text-slate-500 mb-1">Durchbiegung bis</label>
+                            <select id="lim" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"><option value="300" selected>L/300</option><option value="200">L/200</option></select>
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="creep"><span>Kriechen berücksichtigen (k<sub>def</sub> = 0,8)</span></label>
+                </div>
+
+                <div class="p-4 bg-amber-50/70 rounded-xl border border-amber-100 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-amber-800 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-amber-500 rounded-full"></span>Stützen</h3>
+                    <div>
+                        <label for="H" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Stützenhöhe H (bis Unterkante Pfette)</span><span id="Ho" class="text-amber-700 font-bold"></span></label>
+                        <input type="range" id="H" min="2" max="3" step="0.05" value="2.4" class="w-full">
+                    </div>
+                    <div>
+                        <label for="beta" class="block text-xs font-bold text-slate-500 mb-1">Lagerung</label>
+                        <select id="beta" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                            <option value="1">Pendelstütze, ausgesteift (β = 1)</option>
+                            <option value="2">Unten eingespannt (β = 2)</option>
+                        </select>
+                    </div>
+                    <label class="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" id="kr" checked class="mt-0.5"><span>Konstruktive Regeln: mindestens 12/12 und so breit wie die Pfette</span></label>
+                </div>
+
+                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-slate-700 flex items-center gap-2"><span class="w-3.5 h-3.5 bg-slate-400 rounded-full"></span>Anlage und Kosten</h3>
+                    <div>
+                        <label for="n" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Anzahl Fahrräder</span><span id="no" class="text-slate-700 font-bold"></span></label>
+                        <input type="range" id="n" min="1" max="20" step="1" value="20" class="w-full">
+                    </div>
+                    <div>
+                        <label for="p" class="flex justify-between text-xs font-bold text-slate-500 mb-1"><span>Platz je Rad (E-Bikes eher 0,75 m)</span><span id="po" class="text-slate-700 font-bold"></span></label>
+                        <input type="range" id="p" min="0.5" max="1" step="0.05" value="0.7" class="w-full">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="pK" class="block text-xs font-bold text-slate-500 mb-1">Preis KVH [€/m³]</label>
+                            <input type="number" id="pK" min="0" step="10" value="600" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                        </div>
+                        <div>
+                            <label for="pB" class="block text-xs font-bold text-slate-500 mb-1">Preis BSH [€/m³]</label>
+                            <input type="number" id="pB" min="0" step="10" value="850" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white">
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400">Preise sind Annahmen – aktuelle Preise beim Holzhandel erfragen.</p>
+                </div>
+            </aside>
+
+            <!-- Weitere Ergebnisse -->
+            <div class="vb-mehr space-y-8">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-slate-200 pt-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2"><span class="lab-bar"></span>Querschnitte (maßstäblich)</h3>
+                        <div><canvas id="cq" width="800" height="300" data-responsive="1" role="img" aria-label="Querschnitte von Pfette und Stütze im gleichen Maßstab"></canvas></div>
+                        <p class="text-xs text-slate-500 mt-2" id="qinfo"></p>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2"><span class="lab-bar"></span>Erforderliche Pfettenhöhe über der Spannweite</h3>
+                        <div><canvas id="cd" width="800" height="300" data-responsive="1" role="img" aria-label="Diagramm: erforderliche Pfettenhöhe über der Spannweite"></canvas></div>
+                        <div class="vb-leg"><span><i style="border-color:#334155"></i>maßgebend</span><span><i style="border-color:#64748b;border-top-style:dashed"></i>Biegung</span><span><i style="border-color:#64748b;border-top-style:dotted"></i>Durchbiegung</span><span><i style="border-color:#d9a35b"></i>Standardquerschnitt</span><span><i style="border-color:#e11d48"></i>gewählte Spannweite</span></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-slate-200 pt-6">
+                    <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2"><span class="lab-bar"></span>Rechenweg – Stütze (Innenstütze)</h3>
+                        <div class="bg-white p-4 rounded-lg border border-slate-200">
+                            <ol class="vb-rw-list" id="rs"></ol>
+                        </div>
+                        <a id="windLink" href="modul-10-stuetze-wind.html" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 px-4 py-2.5 rounded-lg transition-colors shadow-sm">🌬️ Stütze unter Wind prüfen (Modul 10) &rarr;</a>
+                        <p class="text-xs text-slate-500 mt-2">Übernimmt Dach, Lasten, Anlage, Holz und Stützenhöhe von hier.</p>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2"><span class="lab-bar"></span>Stützenquerschnitte im Vergleich</h3>
+                            <div class="vb-scroll"><table id="st" class="vb-table"></table></div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2"><span class="lab-bar"></span>Gesamtanlage und Holzkosten</h3>
+                            <table id="an" class="vb-table"></table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-6">
+                    <h3 class="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2"><span class="lab-bar"></span>Varianten bei dieser Spannweite</h3>
+                    <p class="text-xs text-slate-500 mb-3">Zeile antippen, um die Breite der Pfette zu übernehmen.</p>
+                    <div class="vb-scroll"><table class="vb-table vb-klick" id="var"></table></div>
+                </div>
+
+                <!-- Projektprotokoll -->
+                <div class="bg-white p-6 rounded-2xl border-2 border-dashed border-amber-300 shadow-sm">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-1">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><span class="w-2 h-5 bg-amber-500 rounded-full"></span>Projektprotokoll: Varianten vergleichen</h3>
+                        <div class="flex gap-2 flex-wrap">
+                            <button id="btnMerken" type="button" class="text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg transition-colors">📌 Variante merken</button>
+                            <button id="btnLeeren" type="button" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>Liste leeren</button>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-600 mt-2 mb-3">Merkt euch verschiedene Varianten (z. B. Pultdach mit Trapezblech gegen Gründach, KVH gegen BSH) und begründet eure Entscheidung. Das Protokoll lässt sich als Textdatei für die Projektmappe exportieren.</p>
+                    <div class="vb-scroll"><table class="vb-table" id="vlist"></table></div>
+                    <div class="border-t border-slate-200 mt-4 pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input type="text" id="studentName9" placeholder="Name oder Gruppe (optional)" aria-label="Name oder Gruppe (optional)" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        <button id="btnExport" type="button" class="text-sm font-bold bg-slate-700 hover:bg-slate-800 text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>📄 Protokoll exportieren (<span id="vCount">0</span>)</button>
+                    </div>
+                </div>
+
+                <section class="text-xs text-slate-500 border-t border-slate-200 pt-4 space-y-2">
+                    <p><strong>Annahmen:</strong> Pfette als Einfeldträger. k<sub>mod</sub> = 0,9 (Nutzungsklasse 2, Schnee kurz), γ<sub>M</sub> = 1,3, γ<sub>G</sub> = 1,35, γ<sub>Q</sub> = 1,5, Formbeiwert μ<sub>1</sub> = 0,8 (α ≤ 30°), Holzwichte 5 kN/m³ (auf der sicheren Seite), k<sub>cr</sub> = 0,67 (Empfehlung DIN EN 1995-1-1; der deutsche NA nennt 2,0/f<sub>v,k</sub> für Vollholz und 2,5/f<sub>v,k</sub> für BSH – bitte prüfen). Kennwerte C24 nach DIN EN 338, GL24h nach DIN EN 14080. Querdruck: f<sub>c,90,k</sub> = 2,5 N/mm², k<sub>c,90</sub> = 1,5 (KVH) bzw. 1,75 (BSH), Pfettenstoß in Stützenmitte, wirksame Länge a/2 + 30 mm. Schnee nach DIN EN 1991-1-3/NA aus Zone und Geländehöhe; die Zone für den Schulstandort bitte in der Schneelastzonenkarte (Tabellenbuch) prüfen.</p>
+                    <p><strong>Nicht erfasst:</strong> Wind (Sog auf dem offenen Dach, Horizontallasten – siehe Modul 10), Schneeverwehungen und Anhäufungen, Anschlüsse und Verbindungsmittel, Nutzlasten bei begehbarem Gründach, Kippen (Pfette über die Sparren gehalten). Ein offener Unterstand muss gegen Wind ausgesteift und gegen Abheben verankert werden.</p>
+                    <p>Didaktische Vorbemessung für den Unterricht, keine geprüfte Statik.</p>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script src="labor.js?v=c06c709daa"></script>
+    <script src="version.js?v=5.0"></script>
+    <script src="statik-core.js?v=f4aa0458c6"></script>
+    <script>
+    (function () {
+        const $ = id => document.getElementById(id);
+        // Zahl mit Dezimalkomma (fmt aus labor.js), ungültige Werte als „–“
+        const f = (x, d) => (Number.isFinite(x) ? fmt(x, d === undefined ? 2 : d) : '–');
+        // Farben der Zeichnungen (Tailwind-Palette des Labors)
+        const C = { ink: '#334155', mut: '#64748b', line: '#e2e8f0', wood: '#d9a35b', woodd: '#92400e', red: '#e11d48', bg: '#f8fafc' };
+        const ROOF = { flach: 'Flachdach', pult: 'Pultdach', sattel: 'Satteldach' };
+        const BETA = { 1: 'Pendelstütze (β = 1)', 2: 'eingespannt (β = 2)' };
+        const IDS = ['L', 'roof', 'alpha', 'pf', 'T', 'eman', 'ev', 'cov', 'gE', 'gUK', 'zone', 'alt', 'mat', 'b', 'lim', 'creep', 'H', 'beta', 'kr', 'n', 'p', 'pK', 'pB'];
+        let S = null;            // Stand der letzten Rechnung für die Zeichnungen
+        let varianten = [];      // Projektprotokoll
+
+        // Breiten der Pfette je Holzart; die bisherige Breite bleibt möglichst erhalten
+        function fuelleBreiten(behalten) {
+            const holz = HOLZ_VB[$('mat').value], sel = $('b'), k = +behalten || 12;
+            sel.innerHTML = holz.pfetteB.map(x => `<option value="${x}">${x} cm</option>`).join('');
+            sel.value = String(holz.pfetteB.reduce((a, x) => (Math.abs(x - k) < Math.abs(a - k) ? x : a), holz.pfetteB[0]));
+        }
+
+        function eingaben() {
+            const mk = $('mat').value, holz = HOLZ_VB[mk], roof = $('roof').value, alpha = roof === 'flach' ? 3 : +$('alpha').value, T = +$('T').value;
+            const fuss = roof === 'sattel' && $('pf').value === 'fuss';
+            let e = fuss ? T / 4 : T / 2;
+            let eTxt = roof === 'sattel' ? (fuss ? 'T/4' : 'T/2 (je T/4 von beiden Dachseiten)') : 'T/2';
+            if ($('eman').checked) { e = Math.max(0, +$('ev').value || 0); eTxt = 'eigene Eingabe'; }
+            const cov = $('cov').value, gE = cov === 'eigen' ? Math.max(0, +$('gE').value || 0) : DACHEINDECKUNGEN_VB[cov].g;
+            const A = +$('alt').value || 0;
+            return {
+                mk, holz, roof, alpha, T, e, eTxt, cov, gE, gUK: Math.max(0, +$('gUK').value || 0), zone: $('zone').value, A,
+                sk: schneelastBoden($('zone').value, A), b: +$('b').value, lim: +$('lim').value, creep: $('creep').checked,
+                H: +$('H').value, beta: +$('beta').value, kr: $('kr').checked, n: +$('n').value, p: +$('p').value,
+                price: +$(mk === 'C24' ? 'pK' : 'pB').value || 0
+            };
+        }
+        const pfettenEingabe = P => ({ holz: P.holz, alpha: P.alpha, gE: P.gE, gUK: P.gUK, sk: P.sk, e: P.e, grenze: P.lim, kriechen: P.creep });
+
+        // ---------- Zeichnen ----------
+        function dimH(g, x1, x2, y, t) {
+            g.strokeStyle = C.ink; g.fillStyle = C.ink; g.lineWidth = 1; g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y);
+            for (const x of [x1, x2]) { g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y - 4); g.moveTo(x, y - 7); g.lineTo(x, y + 7); }
+            g.stroke(); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(t, (x1 + x2) / 2, y - 3);
+        }
+        function dimV(g, x, y1, y2, t) {
+            g.strokeStyle = C.ink; g.fillStyle = C.ink; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y1); g.lineTo(x, y2);
+            for (const y of [y1, y2]) { g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y - 4); g.moveTo(x - 7, y); g.lineTo(x + 7, y); }
+            g.stroke(); g.save(); g.translate(x - 5, (y1 + y2) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(t, 0, 0); g.restore();
+        }
+        // Holz im Schnitt bzw. in der Ansicht: Holzfarbe mit Jahresringen
+        function holzRechteck(g, x, y, w, h) {
+            g.fillStyle = C.wood; g.fillRect(x, y, w, h); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+            g.strokeStyle = C.woodd; g.lineWidth = 0.8; g.globalAlpha = 0.45;
+            const cxp = x + w * 0.5, cyp = y + h * 1.15, step = Math.max(3, Math.min(w, h) / 9);
+            for (let r = step; r < Math.hypot(w, h) * 1.6; r += step) { g.beginPath(); g.arc(cxp, cyp, r, 0, Math.PI * 2); g.stroke(); }
+            g.restore(); g.strokeStyle = C.ink; g.lineWidth = 1.4; g.strokeRect(x, y, w, h);
+        }
+
+        function zeichneAnsicht(g, W, H) {
+            g.font = '13px sans-serif';
+            if (!S) return;
+            const { L, P, pf, st } = S;
+            if (L < 0.3) {
+                g.fillStyle = C.mut; g.textAlign = 'center'; g.textBaseline = 'middle';
+                g.fillText('Spannweite größer als 0,30 m wählen', W / 2, H / 2);
+                return;
+            }
+            const a = (st.wahl ? st.wahl.a : 12) / 100, hb = (pf.hs || pf.h / 10) / 100, sp = 0.16, wx = L + 1.9, wy = P.H + hb + sp + 0.75;
+            const s = Math.min((W - 20) / wx, (H - 52) / wy), ox = 10 + 0.85 * s + (W - 20 - wx * s) / 2, oy = H - 36;
+            const X = x => ox + x * s, Y = y => oy - y * s;
+            // Gelände
+            g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(4, oy); g.lineTo(W - 4, oy); g.stroke();
+            g.strokeStyle = C.mut; g.lineWidth = 0.7;
+            for (let x = 8; x < W; x += 10) { g.beginPath(); g.moveTo(x, oy); g.lineTo(x - 6, oy + 6); g.stroke(); }
+            // Fahrräder (Ansicht von vorn)
+            const nb = Math.floor(L / P.p + 1e-6), off = (L - nb * P.p) / 2;
+            g.strokeStyle = C.mut; g.lineCap = 'round';
+            for (let k = 0; k < nb; k++) {
+                const xc = off + P.p * (k + 0.5);
+                g.lineWidth = Math.max(2, 0.05 * s); g.beginPath(); g.moveTo(X(xc), Y(0.02)); g.lineTo(X(xc), Y(0.70)); g.stroke();
+                g.lineWidth = Math.max(1.2, 0.025 * s); g.beginPath(); g.moveTo(X(xc), Y(0.70)); g.lineTo(X(xc), Y(1.02));
+                g.moveTo(X(xc - 0.3), Y(1.05)); g.quadraticCurveTo(X(xc), Y(0.98), X(xc + 0.3), Y(1.05)); g.stroke();
+            }
+            g.lineCap = 'butt';
+            // Stützen
+            for (const xp of [0, L]) holzRechteck(g, X(xp - a / 2), Y(P.H), a * s, P.H * s);
+            // Pfette, Nachbarfelder angedeutet
+            g.setLineDash([5, 4]); g.strokeStyle = C.mut; g.lineWidth = 1;
+            g.strokeRect(X(-0.8), Y(P.H + hb), (0.8 - a / 2) * s, hb * s); g.strokeRect(X(L + a / 2), Y(P.H + hb), (0.8 - a / 2) * s, hb * s);
+            g.setLineDash([]);
+            holzRechteck(g, X(-a / 2), Y(P.H + hb), (L + a) * s, hb * s);
+            // Sparren im Schnitt und Eindeckung
+            const ns = Math.max(2, Math.round(L / 0.8) + 1), ds = L / (ns - 1);
+            for (let k = 0; k < ns; k++) holzRechteck(g, X(k * ds - 0.04), Y(P.H + hb + sp), 0.08 * s, sp * s);
+            const yt = P.H + hb + sp;
+            g.fillStyle = C.ink; g.fillRect(X(-0.8), Y(yt + 0.025), (L + 1.6) * s, Math.max(2, 0.025 * s));
+            // Bemessungslast als Streckenlast
+            const na = Math.max(5, Math.round(L / 0.3)), y1 = yt + 0.08, y2 = yt + 0.5;
+            g.strokeStyle = C.red; g.fillStyle = C.red; g.lineWidth = 1.4;
+            g.beginPath(); g.moveTo(X(0), Y(y2)); g.lineTo(X(L), Y(y2)); g.stroke();
+            for (let k = 0; k <= na; k++) {
+                const x = X(L * k / na);
+                g.beginPath(); g.moveTo(x, Y(y2)); g.lineTo(x, Y(y1) - 1); g.stroke();
+                g.beginPath(); g.moveTo(x, Y(y1)); g.lineTo(x - 4, Y(y1) - 8); g.lineTo(x + 4, Y(y1) - 8); g.fill();
+            }
+            const Ed = pf.nachweis ? pf.nachweis.last.Ed : pf.Ed;
+            g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+            fillTextSub(g, `E_{d} = ${f(Ed, 2)} kN/m`, X(L / 2), Y(y2) - 6, C.bg);
+            // Beschriftung
+            g.font = '13px sans-serif'; g.fillStyle = C.ink; g.textBaseline = 'top'; g.textAlign = 'center';
+            g.fillText(`Pfette ${S.b}/${pf.hs || '?'} cm`, X(L / 2), Y(P.H) + 5);
+            g.textAlign = 'left'; g.textBaseline = 'middle';
+            const tx = X(L + a / 2) + 6;
+            if (tx + 80 < W) g.fillText(`Stütze ${st.wahl ? st.wahl.a + '/' + st.wahl.a : '?'}`, tx, Y(P.H * 0.55));
+            dimH(g, X(0), X(L), oy + 28, `L = ${f(L, 2)} m`);
+            dimV(g, X(-a / 2) - 14, Y(0), Y(P.H), `H = ${f(P.H, 2)} m`);
+        }
+
+        function zeichneQuerschnitte(g, W, H) {
+            if (!S) return;
+            const { pf, st, b } = S;
+            const h = pf.hs || Math.ceil(pf.h / 10), a = st.wahl ? st.wahl.a : 12, gap = 70;
+            const k = Math.min((W - gap - 90) / (b + a), (H - 90) / Math.max(h, a));
+            const x1 = 50, y0 = H - 26, x2 = x1 + b * k + gap;
+            g.font = '13px sans-serif';
+            holzRechteck(g, x1, y0 - h * k, b * k, h * k); holzRechteck(g, x2, y0 - a * k, a * k, a * k);
+            dimH(g, x1, x1 + b * k, y0 - h * k - 10, `b = ${b}`); dimV(g, x1 - 12, y0, y0 - h * k, `h = ${h}`); dimH(g, x2, x2 + a * k, y0 - a * k - 10, `a = ${a}`);
+            g.fillStyle = C.mut; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('Pfette', x1, y0 + 6); g.fillText('Stütze', x2, y0 + 6);
+            g.fillText('Maße in cm, beide im gleichen Maßstab', 8, 6);
+        }
+
+        function zeichneDiagramm(g, W, H) {
+            if (!S) return;
+            const { P, b, L } = S, ein = pfettenEingabe(P);
+            const pts = [];
+            for (let x = 0.1; x <= 5.0001; x += 0.05) { const r = bemessePfette(x, b, ein); pts.push([x, r.hM / 10, r.hW / 10, r.h / 10, r.hs]); }
+            const ymax = Math.max(20, Math.ceil(Math.max.apply(null, pts.map(p => p[3])) / 5) * 5), l = 44, r = 12, t = 14, bt = 34;
+            const X = x => l + x / 5 * (W - l - r), Y = y => H - bt - y / ymax * (H - t - bt), schmal = W < 420;
+            g.font = '12px sans-serif'; g.strokeStyle = C.line; g.fillStyle = C.mut; g.lineWidth = 1;
+            const ys = ymax > 40 ? 10 : 5;
+            for (let y = 0; y <= ymax; y += ys) { g.beginPath(); g.moveTo(l, Y(y)); g.lineTo(W - r, Y(y)); g.stroke(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(y, l - 6, Y(y)); }
+            for (let x = 0; x <= 5; x += schmal ? 1 : 0.5) { g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(f(x, schmal ? 0 : 1), X(x), H - bt + 5); }
+            g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('h in cm', l + 4, t - 8);
+            g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('L in m', W - r, H - bt - 3);
+            // Standardhöhen als Treppe
+            g.strokeStyle = C.wood; g.lineWidth = 3; g.beginPath();
+            let an = false;
+            for (const p of pts) { if (p[4]) { const y = Y(p[4]); if (an) g.lineTo(X(p[0]), y); else g.moveTo(X(p[0]), y); an = true; } else an = false; }
+            g.stroke();
+            const linie = (i, dash, c, w) => {
+                g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+                pts.forEach((p, j) => (j ? g.lineTo(X(p[0]), Y(p[i])) : g.moveTo(X(p[0]), Y(p[i])))); g.stroke(); g.setLineDash([]);
+            };
+            g.save(); g.beginPath(); g.rect(l, t - 4, W - l - r, H - t - bt + 4); g.clip();
+            linie(1, [6, 4], C.mut, 1.5); linie(2, [2, 3], C.mut, 1.8); linie(3, [], C.ink, 2.2);
+            g.restore();
+            if (L > 0) {
+                const hy = S.pf.h / 10;
+                g.strokeStyle = C.red; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(L), Y(0)); g.lineTo(X(L), Y(ymax)); g.stroke();
+                g.fillStyle = C.red; g.beginPath(); g.arc(X(L), Y(Math.min(hy, ymax)), 5, 0, Math.PI * 2); g.fill();
+            }
+        }
+
+        // Höhe der Ansicht: auf dem Handy hochkant (feststehender Kopf) niedriger, sonst nach Breite
+        const kompakt = () => window.matchMedia('(max-width: 1023px) and (min-height: 560px) and (orientation: portrait)').matches;
+        const zAnsicht = responsiveCanvas($('cv'), W => (kompakt() ? Math.round(Math.min(240, Math.max(170, window.innerHeight * 0.27))) : (W < 600 ? 300 : 400)), zeichneAnsicht, { maxBreite: 1200 });
+        const zQuer = responsiveCanvas($('cq'), W => (W < 500 ? 260 : 300), zeichneQuerschnitte, { maxBreite: 1000 });
+        const zDia = responsiveCanvas($('cd'), W => (W < 500 ? 260 : 300), zeichneDiagramm, { maxBreite: 1000 });
+
+        // ---------- Ausgabe ----------
+        const balken = (t, e) => `<div class="vb-bar${e > 1 ? ' is-over' : ''}"><span>${t}</span><i><u style="width:${Math.min(100, Math.max(0, e * 100)).toFixed(1)}%"></u></i><span>${Number.isFinite(e) ? Math.round(e * 100) + ' %' : '–'}</span></div>`;
+
+        function update() {
+            const P = eingaben(), L = +$('L').value, b = P.b, holz = P.holz;
+            $('Lo').textContent = f(L, 2) + ' m'; $('alphao').textContent = P.alpha + '°'; $('To').textContent = f(P.T, 1) + ' m';
+            $('Ho').textContent = f(P.H, 2) + ' m'; $('no').textContent = P.n; $('po').textContent = f(P.p, 2) + ' m';
+            $('wa').hidden = P.roof === 'flach'; $('wpf').hidden = P.roof !== 'sattel'; $('wev').hidden = !$('eman').checked; $('wgE').hidden = P.cov !== 'eigen';
+            $('einfo').textContent = `Einzugsbreite e = ${P.eTxt} = ${f(P.e, 2)} m`;
+            $('skinfo').innerHTML = `Schnee: s<sub>k</sub> = ${f(P.sk, 2)} kN/m², auf dem Dach s = μ<sub>1</sub> · s<sub>k</sub> = 0,8 · ${f(P.sk, 2)} = ${f(HOLZBAU_VB.mu * P.sk, 2)} kN/m²`;
+
+            const pf = bemessePfette(L, b, pfettenEingabe(P));
+            const u = pf.nachweis, ru = u ? u.last : pf;
+            const st = bemesseStuetzeVertikal(L, ru.Ed, b, { holz, H: P.H, beta: P.beta, konstruktiv: P.kr });
+            const sr = st.wahl;
+            S = { L, P, pf, st, b };
+
+            $('rP').textContent = pf.hs ? `${b}/${pf.hs}` : `${b}/?`;
+            $('rPm').textContent = `cm · ${holz.name} · maßgebend: ${pf.massgebend}`;
+            $('rS').textContent = sr ? `${sr.a}/${sr.a}` : '–';
+            $('rSm').textContent = sr ? `cm · maßgebend: ${st.massgebend} · trägt ${f(sr.NRd, 0)} kN, vorhanden ${f(sr.NEd, 1)} kN` : 'cm · kein Maß bis 24/24 ausreichend';
+            const mx = u ? Math.max(u.etaM, u.etaW, u.etaV) : NaN;
+            $('mini').innerHTML = u ? `Pfette <b>${Math.round(mx * 100)} %</b> (${pf.massgebend})<br>Stütze <b>${sr ? Math.round(Math.max(sr.eta, sr.eta90) * 100) + ' %' : '–'}</b> (${f(sr ? sr.NEd : NaN, 1)} kN)` : '';
+            $('bars').innerHTML = u ? balken('Biegung', u.etaM) + balken('Durchbiegung', u.etaW) + balken('Schub', u.etaV) + (sr ? balken('Knicken Stütze', sr.eta) + balken('Querdruck', sr.eta90) : '') : '';
+            let w = '';
+            if (!pf.hs) w = `Kein Standardmaß bis h = ${holz.pfetteH[holz.pfetteH.length - 1]} cm – größere Breite oder BSH wählen.`;
+            else if (pf.hs / b > 3.5) w = 'Sehr schlanker Querschnitt (h/b > 3,5): Pfette gegen Kippen über die Sparren sichern oder breiter wählen.';
+            if (!sr) w += (w ? ' ' : '') + 'Stütze: kein Querschnitt bis 24/24 cm ausreichend – Pfette breiter wählen, Lagerung oder Höhe ändern.';
+            $('warn').textContent = w;
+
+            // Rechenweg Pfette
+            const fmd = pf.fmd;
+            $('rw').innerHTML = [
+                `Flächenlasten (charakteristisch): g = (g<sub>E</sub> + g<sub>UK</sub>) / cos α = (${f(P.gE)} + ${f(P.gUK)}) / cos ${P.alpha}° = <b>${f(pf.gA)} kN/m²</b>; Schnee s = μ<sub>1</sub> · s<sub>k</sub> = 0,8 · ${f(P.sk)} = <b>${f(pf.s)} kN/m²</b>`,
+                `Einzugsbreite e = ${P.eTxt} = <b>${f(P.e)} m</b>`,
+                `Streckenlasten auf der Pfette: g<sub>k</sub> = g · e + γ<sub>Holz</sub> · b · h = ${f(pf.gA * P.e)} + ${f(ru.gEigen, 3)} = <b>${f(ru.gk)} kN/m</b>; q<sub>k</sub> = s · e = <b>${f(ru.qk)} kN/m</b> <span class="vb-m">(Schnee als veränderliche Last)</span>`,
+                `Bemessungswerte: g<sub>d</sub> = 1,35 · g<sub>k</sub> = ${f(1.35 * ru.gk)} kN/m; q<sub>d</sub> = 1,5 · q<sub>k</sub> = ${f(1.5 * ru.qk)} kN/m; E<sub>d</sub> = g<sub>d</sub> + q<sub>d</sub> = <b>${f(ru.Ed)} kN/m</b>`,
+                `M<sub>Ed</sub> = E<sub>d</sub> · L² / 8 = ${f(ru.Ed)} · ${f(L)}² / 8 = <b>${f(ru.MEd)} kNm</b>; V<sub>Ed</sub> = E<sub>d</sub> · L / 2 = <b>${f(ru.VEd)} kN</b>`,
+                `Festigkeit: f<sub>m,d</sub> = k<sub>mod</sub> · f<sub>m,k</sub> / γ<sub>M</sub> = 0,9 · ${holz.fmk} / 1,3 = <b>${f(fmd, 1)} N/mm²</b>`,
+                `Biegung: W<sub>erf</sub> = M<sub>Ed</sub> / f<sub>m,d</sub> = <b>${f(pf.Werf / 1000, 0)} cm³</b> → h<sub>erf</sub> = √(6 · W<sub>erf</sub> / b) = <b>${f(pf.hM / 10, 1)} cm</b>`,
+                `Durchbiegung: w<sub>zul</sub> = L/${P.lim} = ${f(L * 1000 / P.lim, 1)} mm; I<sub>erf</sub> = 5 · q · L³ · ${P.lim} / (384 · E) = <b>${f(pf.Ierf / 1e4, 0)} cm⁴</b> → h<sub>erf</sub> = ∛(12 · I<sub>erf</sub> / b) = <b>${f(pf.hW / 10, 1)} cm</b> <span class="vb-m">(charakteristisch: q = g<sub>k</sub>${P.creep ? ' · 1,8' : ''} + q<sub>k</sub>, E = ${holz.E} N/mm²)</span>`,
+                `Schub: h<sub>erf</sub> = 1,5 · V<sub>Ed</sub> / (b · k<sub>cr</sub> · f<sub>v,d</sub>) = <b>${f(pf.hV / 10, 1)} cm</b> <span class="vb-m">(f<sub>v,d</sub> = ${f(pf.fvd)} N/mm², k<sub>cr</sub> = 0,67)</span>`,
+                u ? `Gewählt <b>${b}/${u.hs} cm</b>: σ<sub>m,d</sub> = M<sub>Ed</sub> / W = ${f(u.sigma, 1)} N/mm² (${Math.round(u.etaM * 100)} %), w = ${f(u.w, 1)} mm ≤ ${f(u.wGrenz, 1)} mm (${Math.round(u.etaW * 100)} %), τ<sub>d</sub> = ${f(u.tau, 2)} N/mm² (${Math.round(u.etaV * 100)} %)`
+                    : `Kein Standardquerschnitt mit b = ${b} cm ausreichend.`
+            ].map(x => `<li>${x}</li>`).join('');
+
+            // Rechenweg Stütze
+            const ck = st.knicken, c9 = st.querdruck;
+            $('rs').innerHTML = sr ? [
+                `Normalkraft der Innenstütze: N<sub>Ed</sub> = E<sub>d</sub> · L + Eigengewicht = ${f(ru.Ed)} · ${f(L)} + ${f(sr.NEd - ru.Ed * L, 2)} = <b>${f(sr.NEd)} kN</b> <span class="vb-m">(je ein halbes Feld links und rechts)</span>`,
+                `Knicklänge l<sub>k</sub> = β · H = ${P.beta} · ${f(P.H)} = <b>${f(st.skl / 1000)} m</b>`,
+                `Knicken, Querschnitt ${sr.a}/${sr.a}: i = a / √12 = ${f(sr.i / 10, 2)} cm, λ = l<sub>k</sub> / i = <b>${f(sr.lam, 0)}</b>, λ<sub>rel</sub> = ${f(sr.lr)}, k<sub>c</sub> = <b>${f(sr.kc, 3)}</b>`,
+                `Tragfähigkeit N<sub>Rd</sub> = k<sub>c</sub> · f<sub>c,0,d</sub> · A = ${f(sr.kc, 3)} · ${f(st.fcd, 1)} · ${f(sr.A / 100, 0)} cm² = <b>${f(sr.NRd, 1)} kN</b> ≥ N<sub>Ed</sub> = ${f(sr.NEd, 1)} kN → Ausnutzung <b>${Math.round(sr.eta * 100)} %</b>`,
+                `Querdruck in der Pfette über der Stütze (Pfettenstoß): Auflagerkraft je Pfettenende A<sub>Ed</sub> = E<sub>d</sub> · L / 2 = <b>${f(st.AEd, 1)} kN</b>, Fläche b<sub>wirk</sub> · l<sub>ef</sub> = ${f(sr.bw / 10, 0)} · ${f(sr.lef / 10, 1)} cm, σ<sub>c,90,d</sub> = ${f(sr.sigma90, 2)} N/mm² ≤ k<sub>c,90</sub> · f<sub>c,90,d</sub> = ${f(st.kc90 * st.f90d, 2)} N/mm² → <b>${Math.round(sr.eta90 * 100)} %</b>`,
+                `Rechnerisch nötig: Knicken ${ck ? ck.a + '/' + ck.a : '> 24/24'}, Querdruck ${c9 ? c9.a + '/' + c9.a : '> 24/24'}${P.kr ? ', konstruktiv ' + Math.max(12, b) + '/' + Math.max(12, b) : ''}. Gewählt <b>${sr.a}/${sr.a} cm</b>, maßgebend: ${st.massgebend}.`,
+                `<span class="vb-m">Wind ist hier nicht berücksichtigt. Aussteifung (Kopfbänder, Andreaskreuz) ist nötig; ${P.beta === 2 ? 'bei Einspannung wird meist die Biegung aus Wind maßgebend.' : 'Pendelstützen brauchen eine Aussteifung in beiden Richtungen.'}</span>`
+            ].map(x => `<li>${x}</li>`).join('') : '<li>Kein Stützenquerschnitt bis 24/24 cm ausreichend.</li>';
+            $('st').innerHTML = '<thead><tr><th>a/a</th><th class="vb-n">λ</th><th class="vb-n">k<sub>c</sub></th><th class="vb-n">N<sub>Rd</sub> Knicken</th><th class="vb-n">F<sub>Rd</sub> Querdruck</th><th>reicht?</th></tr></thead><tbody>' +
+                st.liste.map(c => `<tr class="${sr && c.a === sr.a ? 'is-on' : ''}"><td>${c.a}/${c.a}</td><td class="vb-n">${f(c.lam, 0)}</td><td class="vb-n">${f(c.kc, 2)}</td><td class="vb-n">${f(c.NRd, 0)} kN</td><td class="vb-n">${f(c.FRd, 0)} kN</td><td>${c.eta <= 1 && c.lam <= 150 && c.eta90 <= 1 ? 'ja' : c.lam > 150 ? 'zu schlank' : 'nein'}</td></tr>`).join('') +
+                `</tbody><caption>Vorhanden: N<sub>Ed</sub> = ${f(sr ? sr.NEd : st.liste[0].NEd, 1)} kN je Innenstütze, A<sub>Ed</sub> = ${f(st.AEd, 1)} kN je Pfettenende.</caption>`;
+
+            // Gesamtanlage
+            const G = P.n * P.p, nF = L > 0 ? Math.ceil(G / L - 1e-9) : 0, rows = P.roof === 'sattel' ? 3 : 2, posts = (nF + 1) * rows, hs = pf.hs || 0, a = sr ? sr.a : 0;
+            const vP = rows * G * b / 100 * hs / 100, vS = posts * P.H * Math.pow(a / 100, 2), V = vP + vS;
+            S.anlage = { G, nF, rows, posts, vP, vS, kosten: V * P.price };
+            $('an').innerHTML = `<tbody><tr><td>Länge der Anlage (${P.n} Räder · ${f(P.p)} m)</td><td class="vb-n">${f(G)} m</td></tr>
+                <tr><td>Felder mit L ≤ ${f(L)} m</td><td class="vb-n">${nF}${nF ? ' à ' + f(G / nF) + ' m' : ''}</td></tr>
+                <tr><td>Pfettenreihen · Stützen je Reihe</td><td class="vb-n">${rows} · ${nF + 1} = ${posts} Stützen</td></tr>
+                <tr><td>Holz Pfetten ${b}/${hs || '?'}${rows === 3 ? ' (vereinfacht alle gleich)' : ''}</td><td class="vb-n">${f(vP, 3)} m³</td></tr>
+                <tr><td>Holz Stützen ${a}/${a}, H = ${f(P.H)} m</td><td class="vb-n">${f(vS, 3)} m³</td></tr>
+                <tr><td><b>Holzkosten ohne Sparren, Verbindungsmittel, Fundamente</b></td><td class="vb-n"><b>${f(V * P.price, 0)} €</b></td></tr></tbody>`;
+
+            // Varianten bei dieser Spannweite
+            $('var').innerHTML = '<thead><tr><th>b in cm</th><th class="vb-n">h erf. in cm</th><th class="vb-n">Standard b/h</th><th>maßgebend</th><th class="vb-n">Ausnutzung</th><th class="vb-n">Holz je m in dm³</th></tr></thead><tbody>' +
+                holz.pfetteB.map(bb => {
+                    const r = bemessePfette(L, bb, pfettenEingabe(P)), uu = r.nachweis, e = uu ? Math.max(uu.etaM, uu.etaW, uu.etaV) : NaN;
+                    return `<tr data-b="${bb}" class="${bb === b ? 'is-on' : ''}" tabindex="0"><td>${bb}</td><td class="vb-n">${f(r.h / 10, 1)}</td><td class="vb-n">${r.hs ? bb + '/' + r.hs : '–'}</td><td>${r.massgebend}</td><td class="vb-n">${uu ? Math.round(e * 100) + ' %' : '–'}</td><td class="vb-n">${r.hs ? f(bb * r.hs / 10, 1) : '–'}</td></tr>`;
+                }).join('') + '</tbody>';
+            $('qinfo').textContent = u ? `Pfette: A = ${f(b * u.hs, 0)} cm², W = ${f(u.W / 1000, 0)} cm³, I = ${f(u.I / 1e4, 0)} cm⁴` : '';
+
+            // Übergabe an Modul 10 (Stütze unter Wind)
+            const q = new URLSearchParams({ von: '9', roof: P.roof, alpha: String(+$('alpha').value), T: String(P.T), L: String(L), n: String(P.n), p: String(P.p),
+                cov: P.cov, gE: String(+$('gE').value || 0), gUK: String(P.gUK), zone: P.zone, alt: String(P.A), mat: P.mk, H: String(P.H) });
+            $('windLink').href = 'modul-10-stuetze-wind.html?' + q.toString();
+
+            zAnsicht.zeichne(); zQuer.zeichne(); zDia.zeichne();
+        }
+
+        // ---------- Projektprotokoll ----------
+        function zeigeVarianten() {
+            $('vCount').textContent = varianten.length;
+            $('btnExport').disabled = varianten.length === 0;
+            $('btnLeeren').disabled = varianten.length === 0;
+            $('vlist').innerHTML = varianten.length
+                ? '<thead><tr><th>Nr.</th><th>Dach und Lasten</th><th class="vb-n">L</th><th class="vb-n">Pfette</th><th class="vb-n">Stütze</th><th class="vb-n">Holzkosten</th></tr></thead><tbody>' +
+                  varianten.map((v, i) => `<tr><td>${i + 1}</td><td>${v.kurz}</td><td class="vb-n">${v.L}</td><td class="vb-n">${v.pfette}</td><td class="vb-n">${v.stuetze}</td><td class="vb-n">${v.kosten}</td></tr>`).join('') + '</tbody>'
+                : '<tbody><tr><td class="text-slate-400">Noch keine Variante gemerkt.</td></tr></tbody>';
+        }
+        function merkeVariante() {
+            if (!S) return;
+            const { L, P, pf, st, b, anlage } = S, u = pf.nachweis, sr = st.wahl;
+            const dach = `${ROOF[P.roof]}${P.roof === 'flach' ? '' : ' ' + P.alpha + '°'}`;
+            const ed = P.cov === 'eigen' ? `Eindeckung ${f(P.gE)} kN/m²` : DACHEINDECKUNGEN_VB[P.cov].name;
+            const eta = u ? Math.round(Math.max(u.etaM, u.etaW, u.etaV) * 100) : NaN;
+            varianten.push({
+                zeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
+                aufgabe: `${dach}, ${ed}, Dachtiefe T = ${f(P.T, 1)} m, Schneelastzone ${P.zone}, ${f(P.A, 0)} m ü. NN, ${P.holz.lang}`,
+                details: [
+                    `Spannweite L = ${f(L, 2)} m, Einzugsbreite e = ${f(P.e, 2)} m, E_d = ${f(u ? u.last.Ed : pf.Ed, 2)} kN/m`,
+                    `Pfette ${b}/${pf.hs || '?'} cm – Ausnutzung ${u ? eta + ' %' : '–'} (maßgebend: ${pf.massgebend})`,
+                    `Stütze ${sr ? sr.a + '/' + sr.a + ' cm' : '–'}, H = ${f(P.H, 2)} m, ${BETA[P.beta]} – maßgebend: ${st.massgebend}`,
+                    `Anlage: ${P.n} Räder · ${f(P.p, 2)} m = ${f(anlage.G, 2)} m, ${anlage.nF} Felder, ${anlage.posts} Stützen`,
+                    `Holz: Pfetten ${f(anlage.vP, 3)} m³, Stützen ${f(anlage.vS, 3)} m³ → ca. ${f(anlage.kosten, 0)} € (Annahme ${f(P.price, 0)} €/m³)`
+                ],
+                kurz: `${dach}, ${ed}, ${P.holz.name}`,
+                L: `${f(L, 2)} m`,
+                pfette: `${b}/${pf.hs || '?'}${u ? ' (' + eta + ' %)' : ''}`,
+                stuetze: sr ? `${sr.a}/${sr.a}` : '–',
+                kosten: `${f(anlage.kosten, 0)} €`
+            });
+            zeigeVarianten();
+            fortschritt.save();
+        }
+
+        // ---------- Start ----------
+        fuelleBreiten(12);
+        const fortschritt = initLearningProgress(9, {
+            capture: () => ({ b: $('b').value, varianten }),
+            restore: state => {
+                fuelleBreiten(state && state.b);
+                varianten = Array.isArray(state && state.varianten) ? state.varianten : [];
+                zeigeVarianten();
+                update();
+            }
+        });
+        IDS.forEach(id => {
+            const el = $(id);
+            el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
+                if (id === 'mat') fuelleBreiten($('b').value);
+                update();
+            });
+        });
+        $('var').addEventListener('click', e => { const tr = e.target.closest('tr[data-b]'); if (tr) { $('b').value = tr.dataset.b; update(); fortschritt.save(); } });
+        $('var').addEventListener('keydown', e => {
+            const tr = e.target.closest('tr[data-b]');
+            if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('b').value = tr.dataset.b; update(); fortschritt.save(); }
+        });
+        $('btnMerken').addEventListener('click', merkeVariante);
+        $('btnLeeren').addEventListener('click', () => { varianten = []; zeigeVarianten(); fortschritt.save(); });
+        $('btnExport').addEventListener('click', () => exportProtocol(9, 'Pfette und Stützen', $('studentName9').value, varianten,
+            { kopf: 'Projektprotokoll', eintrag: 'Variante', datei: 'projektprotokoll' }));
+        zeigeVarianten();
+        update();
+    })();
+    </script>
+</body>
+</html>

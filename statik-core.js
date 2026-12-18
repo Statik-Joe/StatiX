@@ -1078,6 +1078,391 @@ function erzeugePruefungsaufgabe(einstellungen) {
     return aufgabe;
 }
 
+// ==========================================================================
+// Vorbemessung Holzbau für den Projektunterricht (Modul 9 Pfette und Stützen, Modul 10 Stütze unter Wind)
+// Beispiel: offener Fahrradunterstand mit bis zu 20 Rädern. Didaktische Vordimensionierung zur groben
+// Einschätzung von Holzquerschnitten – keine geprüfte Statik. Getestet in tests/statik-core.test.js.
+// Einheiten: Längen in m (Querschnittsmaße in cm), Kräfte in kN, Flächenlasten in kN/m², Spannungen in N/mm².
+// ==========================================================================
+
+// Kennwerte in N/mm² (bitte im Tabellenbuch gegenprüfen):
+//   KVH C24:   DIN EN 338, Tabelle 1 – f_m,k 24, f_t,0,k 14 (Fassung 2016: 14,5), f_c,0,k 21, f_c,90,k 2,5,
+//              f_v,k 4,0, E_0,mean 11 000, E_0,05 7 400
+//   BSH GL24h: DIN EN 14080, Tabelle 5 – f_m,g,k 24, f_t,0,g,k 19,2, f_c,0,g,k 24, f_c,90,g,k 2,5, f_v,g,k 3,5,
+//              E_0,g,mean 11 500, E_0,g,05 9 600
+//   β_c (Imperfektionsbeiwert beim Knicken): 0,2 Vollholz, 0,1 Brettschichtholz – DIN EN 1995-1-1, Gl. (6.29)
+//   k_c,90 (Querdruck bei Einzelauflagern): 1,5 Vollholz, 1,75 Brettschichtholz – DIN EN 1995-1-1, 6.1.5(4)
+// Querschnittsreihen: übliche Handelsmaße (Annahme, Lieferprogramm des Holzhandels prüfen).
+//   pfette*: Breiten und Höhen der Pfette (Modul 9); stuetzen: Stützenquerschnitte a/a unter Wind (Modul 10)
+const HOLZ_VB = {
+    C24: {
+        id: 'C24', name: 'KVH C24', lang: 'KVH C24 (Vollholz)', fmk: 24, ft0k: 14, fc0k: 21, fc90k: 2.5, fvk: 4.0,
+        E: 11000, E05: 7400, betaC: 0.2, kc90: 1.5,
+        pfetteB: [8, 10, 12, 14, 16], pfetteH: [10, 12, 14, 16, 18, 20, 22, 24], stuetzen: [10, 12, 14, 16, 18, 20, 24]
+    },
+    GL24h: {
+        id: 'GL24h', name: 'BSH GL24h', lang: 'BSH GL24h (Brettschichtholz)', fmk: 24, ft0k: 19.2, fc0k: 24, fc90k: 2.5, fvk: 3.5,
+        E: 11500, E05: 9600, betaC: 0.1, kc90: 1.75,
+        pfetteB: [8, 10, 12, 14, 16, 18, 20], pfetteH: [12, 16, 20, 24, 28, 32, 36, 40], stuetzen: [10, 12, 14, 16, 18, 20, 24, 28, 32]
+    }
+};
+// Stützenquerschnitte a/a für die Innenstütze unter Dachlast (Modul 9), für beide Holzarten gleich
+const STUETZEN_VB = [10, 12, 14, 16, 18, 20, 24];
+// Strebenquerschnitte s/s (Modul 10, System „Strebe mit Schwelle“)
+const STREBEN_VB = [8, 10, 12, 14, 16];
+
+// Beiwerte der Vorbemessung
+//   kmod 0,9:  Nutzungsklasse 2 (überdacht, offen), kurze Lasteinwirkung (Schnee bis NN + 1000 m; Wind ist kurz
+//              bis sehr kurz, 0,9 liegt auf der sicheren Seite) – DIN EN 1995-1-1, Tabelle 3.1 mit NA
+//   gammaM 1,3: Vollholz und Brettschichtholz – DIN EN 1995-1-1/NA, Tabelle NA.2
+//   kcr 0,67:  Rissbeiwert beim Schubnachweis, Empfehlung in DIN EN 1995-1-1, 6.1.7(2).
+//              Offen: Der deutsche NA nennt k_cr = 2,0 / f_v,k für Vollholz (C24: 0,5) und 2,5 / f_v,k für BSH (0,71) – bitte prüfen.
+//   kdef 0,8:  Kriechbeiwert Nutzungsklasse 2 – DIN EN 1995-1-1, Tabelle 3.2 (Schnee kriecht nicht: ψ₂ = 0 bis NN + 1000 m)
+//   wichte 5:  kN/m³, Nadelholz auf der sicheren Seite (DIN EN 1991-1-1, Tabelle A.3: C24 4,2, GL24h 3,7 – wie in Modul 3)
+//   mu 0,8:    Formbeiwert μ₁ der Schneelast für 0° ≤ α ≤ 30° – DIN EN 1991-1-3, Tabelle 5.2
+//   psi0S 0,5, psi0W 0,6: Kombinationsbeiwerte Schnee (bis NN + 1000 m) und Wind – DIN EN 1990/NA, Tabelle NA.A.1.1
+const HOLZBAU_VB = { kmod: 0.9, gammaM: 1.3, kcr: 0.67, kdef: 0.8, wichte: 5.0, mu: 0.8, psi0S: 0.5, psi0W: 0.6 };
+
+// Charakteristische Schneelast auf dem Boden s_k [kN/m²] nach DIN EN 1991-1-3/NA, Gleichungen NA.1 bis NA.3:
+//   Zone 1: s_k = 0,19 + 0,91 · ((A + 140) / 760)² ≥ 0,65     Zone 2: 0,25 + 1,91 · (…)² ≥ 0,85
+//   Zone 3: s_k = 0,31 + 2,91 · ((A + 140) / 760)² ≥ 1,10     Zonen 1a und 2a: Wert der Zone 1 bzw. 2 · 1,25
+// A = Geländehöhe in m über NN. Die Zone für den Standort steht in der Schneelastzonenkarte (Tabellenbuch).
+const SCHNEELASTZONEN = {
+    '1': { a: 0.19, b: 0.91, min: 0.65, f: 1 },
+    '1a': { a: 0.19, b: 0.91, min: 0.65, f: 1.25 },
+    '2': { a: 0.25, b: 1.91, min: 0.85, f: 1 },
+    '2a': { a: 0.25, b: 1.91, min: 0.85, f: 1.25 },
+    '3': { a: 0.31, b: 2.91, min: 1.10, f: 1 }
+};
+function schneelastBoden(zone, A) {
+    const z = SCHNEELASTZONEN[zone] || SCHNEELASTZONEN['2'];
+    const h = Number(A) || 0;
+    return z.f * Math.max(z.a + z.b * Math.pow((h + 140) / 760, 2), z.min);
+}
+
+// Eigengewicht der Dacheindeckung g_E [kN/m² Dachfläche] und Reibungsbeiwert c_fr der Oberfläche
+//   Eigengewichte: übliche Tabellenwerte (Annahme; Herstellerangaben bzw. Tabellenbuch prüfen),
+//   Gründach wassergesättigt wie in Modul 3 (extensiv ca. 1,5 kN/m², intensiv ab ca. 25 cm Substrat ca. 4 kN/m²)
+//   c_fr: DIN EN 1991-1-4, Tabelle 7.10 – glatt 0,01, rau 0,02, sehr rau 0,04 (Trapezblech quer zum Wind, Bewuchs)
+const DACHEINDECKUNGEN_VB = {
+    blech: { name: 'Trapezblech', g: 0.10, cfr: 0.04 },
+    psk: { name: 'Doppelstegplatten PC', g: 0.05, cfr: 0.01 },
+    gruen: { name: 'Extensives Gründach', g: 1.50, cfr: 0.04 },
+    igruen: { name: 'Intensives Gründach', g: 4.00, cfr: 0.04 },
+    eigen: { name: 'Eigener Wert', g: null, cfr: 0.02 }
+};
+
+// Knickbeiwert k_c nach DIN EN 1995-1-1, 6.3.2 für einen Quadratquerschnitt a/a [cm] mit Knicklänge sk [m]:
+//   i = a / √12, λ = s_k / i, λ_rel = λ / π · √(f_c,0,k / E_0,05), k = 0,5 · (1 + β_c · (λ_rel − 0,3) + λ_rel²),
+//   k_c = 1 / (k + √(k² − λ_rel²)), für λ_rel ≤ 0,3 ist k_c = 1.  i in mm.
+function knickbeiwertHolz(holz, sk, a) {
+    const i = a * 10 / Math.sqrt(12);
+    const lam = sk * 1000 / i;
+    const lr = lam / Math.PI * Math.sqrt(holz.fc0k / holz.E05);
+    const k = 0.5 * (1 + holz.betaC * (lr - 0.3) + lr * lr);
+    return { sk, i, lam, lr, k, kc: lr <= 0.3 ? 1 : 1 / (k + Math.sqrt(k * k - lr * lr)) };
+}
+
+// ---------- Modul 9: Pfette als Einfeldträger ----------
+// eingabe = { holz (Eintrag aus HOLZ_VB), alpha [°], gE, gUK [kN/m² Dachfläche], sk [kN/m²], e [m Einzugsbreite],
+//             grenze (300 für L/300 bzw. 200), kriechen (true: Eigengewicht mit 1 + k_def) }
+// L [m] Spannweite, b [cm] Breite der Pfette.
+// Lasten: g = (g_E + g_UK) / cos α (auf den Grundriss), s = μ₁ · s_k;
+//   g_k = g · e + γ · b · h, q_k = s · e (Schnee als veränderliche Last), E_d = 1,35 · g_k + 1,5 · q_k
+// Nachweise: Biegung σ_m = M_Ed / W ≤ f_m,d, Durchbiegung w = 5 q L⁴ / (384 E I) ≤ L / grenze
+//   (charakteristisch, q = g_k · (1 + k_def) + q_k bzw. ohne Kriechen g_k + q_k), Schub τ = 1,5 V_Ed / (k_cr · b · h) ≤ f_v,d.
+// Die erforderliche Höhe hängt über das Eigengewicht von h ab und wird iteriert. Danach wird die nächste
+// Standardhöhe gewählt und nachgewiesen (Feld nachweis, sonst null).
+function bemessePfette(L, b, eingabe) {
+    const holz = eingabe.holz;
+    const bm = b / 100, bmm = b * 10, Lmm = L * 1000;
+    const gA = (eingabe.gE + eingabe.gUK) / Math.cos(eingabe.alpha * Math.PI / 180);
+    const s = HOLZBAU_VB.mu * eingabe.sk;
+    const fmd = HOLZBAU_VB.kmod * holz.fmk / HOLZBAU_VB.gammaM;
+    const fvd = HOLZBAU_VB.kmod * holz.fvk / HOLZBAU_VB.gammaM;
+    const kcr = HOLZBAU_VB.kcr;
+    // Schnittgrößen und erforderliche Höhen [mm] für eine angenommene Höhe h [m] (Eigengewicht)
+    const fuerHoehe = h => {
+        const gEigen = HOLZBAU_VB.wichte * bm * h;
+        const gk = gA * eingabe.e + gEigen;
+        const qk = s * eingabe.e;
+        const Ed = TEILSICHERHEIT.G * gk + TEILSICHERHEIT.Q * qk;
+        const qw = gk * (eingabe.kriechen ? 1 + HOLZBAU_VB.kdef : 1) + qk;
+        const MEd = Ed * L * L / 8, VEd = Ed * L / 2;
+        const Werf = MEd * 1e6 / fmd;                                        // mm³
+        const Ierf = 5 * qw * Math.pow(Lmm, 3) * eingabe.grenze / (384 * holz.E);   // mm⁴
+        const hM = Math.sqrt(6 * Werf / bmm);
+        const hW = Math.cbrt(12 * Ierf / bmm);
+        const hV = 1.5 * VEd * 1e3 / (bmm * kcr * fvd);
+        return { gEigen, gk, qk, Ed, qw, MEd, VEd, Werf, Ierf, hM, hW, hV, h: Math.max(hM, hW, hV) };
+    };
+    let h = 0.1, r = fuerHoehe(h);
+    for (let i = 0; i < 8; i++) { r = fuerHoehe(h); h = Math.max(r.h / 1000, 0.05); }
+    const massgebend = r.h <= 0 ? '–' : r.h === r.hM ? 'Biegung' : r.h === r.hW ? 'Durchbiegung' : 'Schub';
+    const hs = holz.pfetteH.find(x => x * 10 >= r.h - 0.05) || null;
+    let nachweis = null;
+    if (hs) {
+        const hm = hs * 10, rr = fuerHoehe(hs / 100);
+        const W = bmm * hm * hm / 6, I = bmm * Math.pow(hm, 3) / 12;
+        const sigma = rr.MEd * 1e6 / W;
+        const w = Lmm > 0 ? 5 * rr.qw * Math.pow(Lmm, 4) / (384 * holz.E * I) : 0;
+        const wGrenz = Lmm / eingabe.grenze;
+        const tau = 1.5 * rr.VEd * 1e3 / (bmm * kcr * hm);
+        nachweis = { hs, W, I, sigma, w, wGrenz, tau, etaM: sigma / fmd, etaW: wGrenz > 0 ? w / wGrenz : 0, etaV: tau / fvd, last: rr };
+    }
+    return Object.assign({}, r, { massgebend, hs, nachweis, fmd, fvd, gA, s });
+}
+
+// ---------- Modul 9: Innenstütze unter Dachlast (ohne Wind) ----------
+// eingabe = { holz, H [m] Stützenhöhe, beta (1 Pendelstütze, 2 eingespannt), konstruktiv (true: mind. 12/12 und so
+//             breit wie die Pfette) }
+// L [m] Spannweite (je ein halbes Feld links und rechts), Ed [kN/m] Bemessungslast der Pfette, b [cm] Breite der Pfette.
+// Knicken: N_Ed = E_d · L + 1,35 · γ · a² · H ≤ k_c · f_c,0,d · A, Schlankheit λ ≤ 150.
+// Querdruck in der Pfette über der Stütze (Pfettenstoß in Stützenmitte): je Pfettenende A_Ed = E_d · L / 2 auf der
+//   Fläche b_wirk · l_ef mit b_wirk = min(a, b) und l_ef = a/2 + 30 mm (DIN EN 1995-1-1, 6.1.5),
+//   σ_c,90 ≤ k_c,90 · f_c,90,d.
+function bemesseStuetzeVertikal(L, Ed, b, eingabe) {
+    const holz = eingabe.holz;
+    const skl = eingabe.beta * eingabe.H * 1000;               // Knicklänge in mm
+    const fcd = HOLZBAU_VB.kmod * holz.fc0k / HOLZBAU_VB.gammaM;
+    const kc90 = holz.kc90;
+    const f90d = HOLZBAU_VB.kmod * holz.fc90k / HOLZBAU_VB.gammaM;
+    const AEd = Ed * L / 2;
+    const pruefe = a => {
+        const am = a * 10, A = am * am;
+        const kn = knickbeiwertHolz(holz, skl / 1000, a);
+        const NEd = Ed * L + TEILSICHERHEIT.G * HOLZBAU_VB.wichte * Math.pow(a / 100, 2) * eingabe.H;
+        const sigma = NEd * 1e3 / A;
+        const NRd = kn.kc * fcd * A / 1e3;
+        const bw = Math.min(a, b) * 10, lef = am / 2 + 30;
+        const sigma90 = AEd * 1e3 / (bw * lef);
+        const FRd = kc90 * f90d * bw * lef / 1e3;
+        return { a, i: kn.i, lam: kn.lam, lr: kn.lr, kc: kn.kc, NEd, sigma, A, NRd, eta: sigma / (kn.kc * fcd), bw, lef, sigma90, FRd, eta90: sigma90 / (kc90 * f90d) };
+    };
+    const liste = STUETZEN_VB.map(pruefe);
+    const knicken = liste.find(c => c.eta <= 1 && c.lam <= 150) || null;
+    const querdruck = liste.find(c => c.eta90 <= 1) || null;
+    const aK = knicken ? knicken.a : 99, a9 = querdruck ? querdruck.a : 99, aC = eingabe.konstruktiv ? Math.max(12, b) : 0;
+    const minA = Math.max(aK, a9, aC);
+    const wahl = liste.find(c => c.a >= minA) || null;
+    const massgebend = minA >= 99 ? '–'
+        : minA === aK && aK >= a9 && aK >= aC ? 'Knicken'
+            : minA === a9 && a9 >= aC ? 'Querdruck (Auflagerpressung)' : 'konstruktive Regel';
+    return { knicken, querdruck, wahl, massgebend, fcd, f90d, kc90, skl, liste, AEd };
+}
+
+// ---------- Modul 10: Stütze unter Wind ----------
+// Vereinfachter Böengeschwindigkeitsdruck q_p [kN/m²] für das Binnenland, Gebäudehöhe bis 10 m:
+//   DIN EN 1991-1-4/NA, Tabelle NA.B.3. Windzone des Standorts in der Windzonenkarte (Tabellenbuch) prüfen.
+const WINDZONEN_QP = { '1': 0.50, '2': 0.65, '3': 0.80, '4': 0.95 };
+// Kraftbeiwerte c_f eines freistehenden Pultdachs bei α = 0°, 5°, …, 30° – DIN EN 1991-1-4, Tabelle 7.6:
+//   Druck (max) sowie Sog (min) für Versperrung φ = 0 (frei) und φ = 1 (ganz versperrt; hier vereinfacht für „mit Wand“).
+const WIND_DACH_CF = {
+    druck: [0.2, 0.4, 0.5, 0.7, 0.8, 1.0, 1.2],
+    sogOffen: [-0.5, -0.7, -0.9, -1.1, -1.3, -1.6, -1.8],
+    sogVersperrt: [-1.3, -1.4, -1.4, -1.4, -1.4, -1.4, -1.4]
+};
+// Wand: c_p,net = 1,3 (Druck- und Sogseite zusammen, Bereiche D und E einer Gebäudewand, DIN EN 1991-1-4,
+//   Tabelle 7.1, gerundet – vereinfachte Annahme), Lattung mit Lücken · 0,7 (Annahme).
+// Stütze: c_f = 2,0 für den scharfkantigen Quadratquerschnitt (DIN EN 1991-1-4, 7.6: c_f,0 ≈ 2,1 bei d/b = 1,
+//   ohne Abminderung – vereinfachte Annahme).
+const WIND_VB = { cpWand: 1.3, cfStuetze: 2.0, latte: 0.7, pfetteEigen: 0.12 };
+// Lastfälle (DIN EN 1990/NA): Wind führend, Schnee führend und abhebender Wind mit günstigem Eigengewicht
+const WIND_LASTFAELLE = [
+    { n: 'LK 1 – Wind führend', g: 1.35, s: 1.5 * HOLZBAU_VB.psi0S, w: 1.5, sog: false, f: '1,35 G + 0,75 S + 1,5 W' },
+    { n: 'LK 2 – Schnee führend', g: 1.35, s: 1.5, w: 1.5 * HOLZBAU_VB.psi0W, sog: false, f: '1,35 G + 1,5 S + 0,9 W' },
+    { n: 'LK 3 – Wind, Dach im Sog', g: 1.0, s: 0, w: 1.5, sog: true, f: '1,0 G + 1,5 W' }
+];
+
+// Wert aus einer Tabelle für α = 0°, 5°, …, 30° linear interpolieren (außerhalb: Randwert)
+function interpoliereAlpha(tabelle, alpha) {
+    const x = Math.max(0, Math.min(30, alpha));
+    const i = Math.min(5, Math.floor(x / 5)), f = (x - i * 5) / 5;
+    return tabelle[i] + (tabelle[i + 1] - tabelle[i]) * f;
+}
+
+// Eingaben für Modul 10 aufbereiten.
+// e = { holz ('C24'|'GL24h'), dach ('flach'|'pult'|'sattel'), alpha, T, L (größter Stützenabstand), H, eindeckung
+//       (Schlüssel aus DACHEINDECKUNGEN_VB), gE (nur bei 'eigen'), gUK, zone, A, waende ('offen'|'r'|'rs'),
+//       wandart ('zu'|'latt'), zu, zo (Unter- und Oberkante Wand), wandBisDach, richtung ('m'|'q'|'l'),
+//       anschluss (Höhe Strebenanschluss), phi (Strebenneigung), nS (ausgesteifte Stützen in der Rückwand),
+//       n (Räder), p (Platz je Rad), windzone, grenze (150 | 100), konstruktiv }
+function windSystem(e) {
+    const dach = e.dach;
+    const alpha = dach === 'flach' ? 3 : e.alpha;
+    const ed = DACHEINDECKUNGEN_VB[e.eindeckung] || DACHEINDECKUNGEN_VB.blech;
+    const gE = e.eindeckung === 'eigen' ? Math.max(0, Number(e.gE) || 0) : ed.g;
+    const G = e.n * e.p, nF = Math.max(1, Math.ceil(G / e.L - 1e-9)), reihen = dach === 'sattel' ? 3 : 2;
+    const P = {
+        holz: HOLZ_VB[e.holz] || HOLZ_VB.C24, dach, alpha, T: e.T, L: e.L, H: e.H, gE, gUK: Math.max(0, Number(e.gUK) || 0),
+        cfr: ed.cfr, sk: schneelastBoden(e.zone, e.A), waende: e.waende, phiW: e.wandart === 'latt' ? WIND_VB.latte : 1,
+        zu0: e.zu, zo0: e.zo, wandBisDach: e.wandBisDach, richtung: e.richtung, an0: e.anschluss, phi: e.phi, nS: e.nS,
+        n: e.n, p: e.p, G, nF, Lf: G / nF, reihen, nP: (nF + 1) * reihen, e: e.T / 2,
+        windzone: e.windzone, qp: WINDZONEN_QP[e.windzone] || WINDZONEN_QP['1'],
+        cfDruck: interpoliereAlpha(WIND_DACH_CF.druck, alpha),
+        cfSog: interpoliereAlpha(e.waende === 'offen' ? WIND_DACH_CF.sogOffen : WIND_DACH_CF.sogVersperrt, alpha),
+        grenze: e.grenze, konstruktiv: e.konstruktiv
+    };
+    return windMitHoehe(P, e.H);
+}
+
+// Höhenabhängige Werte (Wandkanten, Strebenanschluss) für eine Stützenhöhe H setzen (auch für das Diagramm über H)
+function windMitHoehe(P, H) {
+    const zu = Math.min(P.zu0, H - 0.3);
+    let zo = P.wandBisDach ? H : Math.min(P.zo0, H);
+    if (zo < zu + 0.2) zo = Math.min(H, zu + 0.2);
+    return Object.assign({}, P, { H, zu, zo, an: Math.max(0.3, Math.min(P.an0, H - 0.1)) });
+}
+
+// Charakteristische Lasten für Stützen a/a [cm]:
+//   G, S, W_Druck, W_Sog: Normalkräfte aus der Einzugsfläche L_f · T/2 (Dach, Pfette 0,12 kN/m, Stütze)
+//   Horizontalkräfte der ganzen Anlage aus dem Dach: quer (c_f · sin α + c_fr) · q_p · A_Dach, längs c_fr · q_p · A_Dach
+//   (Satteldach: kein waagerechter Anteil aus c_f, vereinfacht); Wände c_p,net · q_p, Stütze c_f · q_p · a.
+function windLasten(a, P) {
+    const am = a / 100, ca = Math.cos(P.alpha * Math.PI / 180), Av = P.Lf * P.e;
+    const gA = (P.gE + P.gUK) / ca, Ar = P.G * P.T / ca;
+    const G = gA * Av + WIND_VB.pfetteEigen * P.Lf + HOLZBAU_VB.wichte * am * am * P.H;
+    const S = HOLZBAU_VB.mu * P.sk * Av;
+    const Wd = P.cfDruck * P.qp * Av, Wu = Math.abs(P.cfSog) * P.qp * Av;
+    const sh = P.dach === 'sattel' ? 0 : P.cfDruck * Math.sin(P.alpha * Math.PI / 180);
+    const hw = P.zo - P.zu, zm = (P.zu + P.zo) / 2, mitWand = P.waende !== 'offen', mitSeiten = P.waende === 'rs';
+    const cw = WIND_VB.cpWand * P.phiW * P.qp;
+    return {
+        G, S, Wd, Wu, Av, Ar, gA, sh, FhQ: (sh + P.cfr) * P.qp * Ar, FhL: P.cfr * P.qp * Ar, hw, zm, mitWand, mitSeiten,
+        wW: mitWand ? cw * P.Lf : 0, FW: mitWand ? cw * P.G * hw : 0, FS: mitSeiten ? cw * P.T * hw : 0,
+        wP: WIND_VB.cfStuetze * P.qp * am
+    };
+}
+
+// Horizontale Lasten an einer Stütze: Kopfkraft Ph [kN] und Streckenlasten ws = [[w kN/m, z1, z2, Name], …].
+//   Eingespannt ('ein'): Dachkraft verteilt auf alle Stützen, Rückwand (quer) und Wind auf die Stütze direkt.
+//   Strebe ('str'): Dach, Wand (Anteil z_m / H) und Stützen (halb) gehen über das Dach zu den ausgesteiften Stützen:
+//   quer 2 Stück (Stirnseiten), längs nS Stück in der Rückwand.
+function windHorizontal(Ld, P, richtung, system) {
+    if (system === 'ein') {
+        if (richtung === 'q') {
+            const ws = Ld.mitWand ? [[Ld.wW, P.zu, P.zo, 'Rückwand']] : [];
+            ws.push([Ld.wP, 0, P.H, 'Stütze']);
+            return { Ph: Ld.FhQ / P.nP, ws };
+        }
+        return { Ph: (Ld.FhL + Ld.FS) / P.nP, ws: [[Ld.wP, 0, P.H, 'Stütze']] };
+    }
+    const stuetzen = P.nP * Ld.wP * P.H / 2;
+    const dachF = richtung === 'q' ? Ld.FhQ : Ld.FhL;
+    const wandF = (richtung === 'q' ? Ld.FW : Ld.FS) * Ld.zm / P.H;
+    const gesamt = dachF + wandF + stuetzen, nS = richtung === 'q' ? 2 : P.nS;
+    return { Ph: gesamt / nS, ws: [], gesamt, dachF, wandF, stuetzen, nS };
+}
+
+// Kragstütze (eingespannt): Einspannmoment M, Querkraft V am Fuß und Kopfverschiebung · EI (kNm³)
+function windKragstuetze(h, H) {
+    let M = h.Ph * H, V = h.Ph, dEI = h.Ph * Math.pow(H, 3) / 3;
+    for (const [w, z1, z2] of h.ws) {
+        M += w * (z2 - z1) * (z1 + z2) / 2;
+        V += w * (z2 - z1);
+        dEI += w / 6 * (H * (Math.pow(z2, 3) - Math.pow(z1, 3)) - (Math.pow(z2, 4) - Math.pow(z1, 4)) / 4);
+    }
+    return { M, V, dEI };
+}
+
+// Moment der Kragstütze in der Höhe z (charakteristisch, für die Momentenlinie)
+function windMomentKragstuetze(h, H, z) {
+    let M = h.Ph * (H - z);
+    for (const [w, z1, z2] of h.ws) {
+        if (z >= z2) continue;
+        const zz = Math.max(z, z1);
+        M += w * (Math.pow(z2 - z, 2) - Math.pow(zz - z, 2)) / 2;
+    }
+    return M;
+}
+
+// Interaktion Druck + Biegung (DIN EN 1995-1-1, Gl. 6.23 vereinfacht: σ_c / (k_c · f_c,0,d) + σ_m / f_m,d ≤ 1)
+// bzw. Zug + Biegung (Gl. 6.17: σ_t / f_t,0,d + σ_m / f_m,d ≤ 1). N_Ed > 0 = Druck.
+function interaktionHolz(holz, NEd, MEd, a, kc) {
+    const am = a * 10, A = am * am, W = Math.pow(am, 3) / 6;
+    const fc = HOLZBAU_VB.kmod * holz.fc0k / HOLZBAU_VB.gammaM;
+    const fm = HOLZBAU_VB.kmod * holz.fmk / HOLZBAU_VB.gammaM;
+    const ft = HOLZBAU_VB.kmod * holz.ft0k / HOLZBAU_VB.gammaM;
+    const sm = MEd * 1e6 / W;
+    if (NEd >= 0) {
+        const sc = NEd * 1e3 / A;
+        return { e: sc / (kc * fc) + sm / fm, sc, sm, zug: false, fc, fm, ft };
+    }
+    const st = -NEd * 1e3 / A;
+    return { e: st / ft + sm / fm, sc: -st, sm, zug: true, fc, fm, ft };
+}
+
+// Nachweis einer Stütze a/a [cm] für eine Windrichtung ('q' quer, 'l' längs) und ein System ('ein' | 'str').
+// ok: Interaktion ≤ 1, Kopfverschiebung w ≤ H / grenze (charakteristisch) und λ ≤ 150.
+function windNachweis(a, P, richtung, system) {
+    const holz = P.holz, Ld = windLasten(a, P), h = windHorizontal(Ld, P, richtung, system);
+    const EI = holz.E * Math.pow(a * 10, 4) / 12 / 1e9, wGrenz = P.H * 1000 / P.grenze;   // kNm², mm
+    const normalkraft = c => (c.sog ? c.g * Ld.G - c.w * Ld.Wu : c.g * Ld.G + c.s * Ld.S + c.w * Ld.Wd);
+    if (system === 'ein') {
+        const kr = windKragstuetze(h, P.H), K = knickbeiwertHolz(holz, 2 * P.H, a);
+        const lk = WIND_LASTFAELLE.map(c => {
+            const NEd = normalkraft(c), MEd = c.w * kr.M;
+            return Object.assign({}, c, { NEd, MEd, VEd: c.w * kr.V }, interaktionHolz(holz, NEd, MEd, a, K.kc));
+        });
+        const mg = lk.reduce((x, y) => (y.e > x.e ? y : x));
+        const w = kr.dEI / EI * 1000;
+        return { system, richtung, a, Ld, h, kr, K, lk, mg, w, wGrenz, etaW: w / wGrenz, EI, ok: mg.e <= 1 && w <= wGrenz && K.lam <= 150, eta: mg.e };
+    }
+    const an = P.an, k = P.H - an, ph = P.phi * Math.PI / 180;
+    const c = an / Math.tan(ph), ls = an / Math.sin(ph);
+    const K = knickbeiwertHolz(holz, Math.max(an, 2 * k), a), K2 = knickbeiwertHolz(holz, an, a);
+    const lk = WIND_LASTFAELLE.map(cc => {
+        const NEd = normalkraft(cc), Fd = cc.w * h.Ph, MEd = Fd * k, R = Fd * P.H / an;
+        const Vs = R * Math.tan(ph), S = R / Math.cos(ph);
+        const r1 = interaktionHolz(holz, NEd, MEd, a, K.kc), r2 = interaktionHolz(holz, NEd - Vs, MEd, a, K2.kc);
+        return Object.assign({}, cc, { NEd, Fd, MEd, R, Vs, S, Z: Vs - NEd, VEd: Fd }, r1.e >= r2.e ? r1 : r2);
+    });
+    const mg = lk.reduce((x, y) => (y.e > x.e ? y : x));
+    const w = h.Ph * k * k * (an + k) / 3 / EI * 1000;
+    const Smax = Math.max.apply(null, lk.map(x => x.S));
+    const streben = STREBEN_VB.map(s => {
+        const Ks = knickbeiwertHolz(holz, ls, s);
+        const NRd = Ks.kc * HOLZBAU_VB.kmod * holz.fc0k / HOLZBAU_VB.gammaM * Math.pow(s * 10, 2) / 1e3;
+        return { s, lam: Ks.lam, kc: Ks.kc, NRd, ok: Smax <= NRd && Ks.lam <= 150 };
+    });
+    const strebe = streben.find(x => x.ok && x.s >= (P.konstruktiv ? 10 : 0)) || null;
+    return {
+        system, richtung, a, Ld, h, K, K2, lk, mg, w, wGrenz, etaW: w / wGrenz, EI, ok: mg.e <= 1 && w <= wGrenz && K.lam <= 150,
+        eta: mg.e, an, k, c, ls, Smax, streben, strebe,
+        Z: Math.max.apply(null, lk.map(x => x.Z)), Hd: Math.max.apply(null, lk.map(x => x.Fd))
+    };
+}
+
+// Rechnerisch erforderliche Breite a [cm] (stufenlos, Bisektion zwischen 4 und 60 cm); NaN, wenn 60 cm nicht reichen
+function windErforderlich(P, richtung, system) {
+    if (windNachweis(4, P, richtung, system).ok) return 4;
+    if (!windNachweis(60, P, richtung, system).ok) return NaN;
+    let lo = 4, hi = 60;
+    for (let i = 0; i < 20; i++) {
+        const mid = (lo + hi) / 2;
+        if (windNachweis(mid, P, richtung, system).ok) hi = mid; else lo = mid;
+    }
+    return hi;
+}
+
+// Beide Windrichtungen: erforderliche Breiten q, l, maßgebende Richtung und deren Breite a
+function windBeideRichtungen(P, system) {
+    const q = windErforderlich(P, 'q', system), l = windErforderlich(P, 'l', system);
+    const iq = Number.isFinite(q) ? q : 999, il = Number.isFinite(l) ? l : 999;
+    return { q, l, richtung: iq >= il ? 'q' : 'l', a: Math.max(iq, il) >= 999 ? NaN : Math.max(iq, il) };
+}
+
+// Kleinster Standardquerschnitt der Holzart, der alle Nachweise erfüllt (konstruktiv mindestens 12/12), sonst null
+function windWahl(P, richtung, system) {
+    const min = P.konstruktiv ? 12 : 0;
+    for (const a of P.holz.stuetzen) {
+        if (a < min) continue;
+        const r = windNachweis(a, P, richtung, system);
+        if (r.ok) return r;
+    }
+    return null;
+}
+
 // Für die automatischen Tests unter Node.js exportieren (im Browser ohne Wirkung)
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
@@ -1130,6 +1515,32 @@ if (typeof module !== 'undefined' && module.exports) {
         WERKSTOFFE_EC,
         KMOD,
         bemessungsfestigkeit,
-        momenteEinfeldtraeger
+        momenteEinfeldtraeger,
+        HOLZ_VB,
+        STUETZEN_VB,
+        STREBEN_VB,
+        HOLZBAU_VB,
+        SCHNEELASTZONEN,
+        schneelastBoden,
+        DACHEINDECKUNGEN_VB,
+        knickbeiwertHolz,
+        bemessePfette,
+        bemesseStuetzeVertikal,
+        WINDZONEN_QP,
+        WIND_DACH_CF,
+        WIND_VB,
+        WIND_LASTFAELLE,
+        interpoliereAlpha,
+        windSystem,
+        windMitHoehe,
+        windLasten,
+        windHorizontal,
+        windKragstuetze,
+        windMomentKragstuetze,
+        interaktionHolz,
+        windNachweis,
+        windErforderlich,
+        windBeideRichtungen,
+        windWahl
     };
 }
