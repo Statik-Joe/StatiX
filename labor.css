@@ -2,7 +2,7 @@
    Gemeinsames Stylesheet für alle Module des Virtuellen Bautechnik-Labors.
    Ergänzt tailwind.min.css um die Bausteine, die in jedem Modul gleich
    aussehen sollen (Kopfzeile, Canvas, Beschriftungen, Umschalter).
-   Die Modulfarbe wird über <body data-modul="1..8"> gesetzt; dazu Präsentationsmodus
+   Die Modulfarbe wird über <body data-modul="1..10"> gesetzt; dazu Präsentationsmodus
    und Vollbild für Zeichenflächen (siehe Ende der Datei und labor.js) und passt zur
    jeweiligen Kachel im Hauptmenü.
    ========================================================================== */
@@ -78,6 +78,22 @@ body[data-modul="8"] { /* Fuchsia – Prüfungsaufgaben */
     --mod-600: #c026d3;
     --mod-700: #a21caf;
     --mod-800: #86198f;
+}
+body[data-modul="9"] { /* Orange (Holz) – Projekt Fahrradunterstand: Pfette und Stützen */
+    --mod-50: #fff7ed;
+    --mod-100: #ffedd5;
+    --mod-500: #f97316;
+    --mod-600: #c2410c;   /* eine Stufe dunkler als Tailwind orange-600: weiße Schrift auf Umschaltern gut lesbar */
+    --mod-700: #9a3412;
+    --mod-800: #7c2d12;
+}
+body[data-modul="10"] { /* Blue (Wind) – Projekt Fahrradunterstand: Stütze unter Wind */
+    --mod-50: #eff6ff;
+    --mod-100: #dbeafe;
+    --mod-500: #3b82f6;
+    --mod-600: #2563eb;
+    --mod-700: #1d4ed8;
+    --mod-800: #1e40af;
 }
 
 /* ---------- Kopfzeile: Zurück-Link und Modul-Badge ---------- */
@@ -658,4 +674,228 @@ input[aria-invalid="true"] {
     body[data-modul] > div.max-w-7xl {
         padding: 0.75rem;
     }
+}
+
+/* ---------- Projektwerkzeuge (Modul 9 und 10): Vorbemessung Holzbau ----------
+   Desktop: Eingaben links, Ergebnis, Zeichnung und Rechenweg rechts, darunter Tabellen und Diagramme.
+   Handy hochkant: Hauptregler, Ergebnis und Zeichnung bleiben oben stehen (sticky), alles andere scrollt darunter. */
+.vb-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+.vb-rechts { display: contents; }
+.vb-out { order: 1; }
+.vb-ctl { order: 2; }
+.vb-rw { order: 3; }
+.vb-mehr { order: 4; }
+@media (min-width: 1024px) {
+    .vb-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+        gap: 2rem;
+        align-items: start;
+    }
+    .vb-rechts { display: flex; flex-direction: column; gap: 1.5rem; grid-column: 2; grid-row: 1; }
+    .vb-ctl { grid-column: 1; grid-row: 1; }
+    .vb-mehr { grid-column: 1 / -1; }
+}
+.vb-sv {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.25rem;
+}
+.vb-sv input { flex: 1 1 0%; min-width: 0; }
+.vb-sv output {
+    font-size: 2.25rem;
+    line-height: 1;
+    font-weight: 800;
+    color: #1e293b;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.vb-res {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 0.5rem 2rem;
+    align-items: end;
+    margin-top: 0.75rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--mod-100);
+    border-radius: 1rem;
+    background: var(--mod-50);
+}
+.vb-big .vb-k {
+    display: block;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+}
+.vb-big .vb-k sub { text-transform: none; }
+.vb-big b {
+    display: block;
+    color: var(--mod-700);
+    font-size: 2.5rem;
+    line-height: 1.05;
+    font-weight: 800;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.vb-big .vb-s {
+    display: block;
+    max-width: 26ch;
+    margin-top: 0.25rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+.vb-bars {
+    display: grid;
+    gap: 0.3rem;
+    color: #475569;
+    font-size: 0.75rem;
+}
+.vb-bar {
+    display: grid;
+    grid-template-columns: 8.5em minmax(0, 1fr) 3.2em;
+    gap: 0.5rem;
+    align-items: center;
+}
+.vb-bar i {
+    display: block;
+    height: 0.6rem;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+.vb-bar i u { display: block; height: 100%; background: #10b981; }
+.vb-bar.is-over i u { background: #e11d48; }
+.vb-bar span:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vb-mini {
+    display: none;
+    color: #64748b;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-align: right;
+}
+.vb-mini b { color: #1e293b; }
+.vb-fig { margin-top: 0.75rem; }
+.vb-warn {
+    min-height: 1.25rem;
+    margin-top: 0.375rem;
+    color: #be123c;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+.vb-rw-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding-left: 1.4em;
+    list-style: decimal;
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+.vb-rw-list b { font-variant-numeric: tabular-nums; }
+.vb-rw-list .vb-m { color: #64748b; }
+.vb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+.vb-table th, .vb-table td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+}
+.vb-table th { color: #64748b; font-size: 0.75rem; font-weight: 700; }
+.vb-table td.vb-n, .vb-table th.vb-n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vb-table tr.is-on { background: var(--mod-50); font-weight: 700; }
+.vb-table.vb-klick tbody tr { cursor: pointer; }
+.vb-table.vb-klick tbody tr:hover { background: var(--mod-50); }
+.vb-table caption { caption-side: bottom; padding-top: 0.375rem; color: #64748b; font-size: 0.75rem; text-align: left; }
+.vb-leg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.5rem;
+    color: #64748b;
+    font-size: 0.75rem;
+}
+.vb-leg i {
+    display: inline-block;
+    width: 1.4rem;
+    height: 0;
+    margin-right: 0.35rem;
+    border-top: 3px solid;
+    vertical-align: middle;
+}
+.vb-scroll { overflow-x: auto; }
+/* Ansicht umschalten (Modul 10): kleine Knöpfe über der Zeichnung */
+.vb-vt {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 5;
+    display: flex;
+}
+.vb-vt button, .vb-vs {
+    min-height: 2rem;
+    padding: 0.2rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    background: rgb(255 255 255 / 0.92);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.vb-vt button:first-child { border-radius: 0.5rem 0 0 0.5rem; }
+.vb-vt button + button { border-left: 0; border-radius: 0 0.5rem 0.5rem 0; }
+.vb-vt button[aria-pressed="true"] { color: #ffffff; background: var(--mod-600); border-color: var(--mod-600); }
+.vb-vs {
+    position: absolute;
+    top: 0.5rem;
+    right: 3.25rem;   /* links neben dem Vollbild-Knopf */
+    z-index: 5;
+    border-radius: 0.5rem;
+}
+@media (max-width: 767px) {
+    .vb-res { grid-template-columns: auto auto; }
+    .vb-bars { grid-column: 1 / -1; }
+    .vb-big b { font-size: 2rem; }
+}
+@media (max-width: 1023px) and (min-height: 560px) and (orientation: portrait) {
+    .vb-out {
+        position: sticky;
+        top: 0;
+        z-index: 45;   /* über den Vollbild-Knöpfen der Zeichnungen weiter unten */
+        margin: 0 -1.5rem;
+        padding: 0.5rem 1.5rem 0.375rem;
+        border-bottom: 2px solid var(--mod-600);
+        background: #ffffff;
+        box-shadow: 0 8px 14px -10px rgb(0 0 0 / 0.35);
+    }
+    .vb-span label { font-size: 0.75rem; }
+    .vb-sv { margin-top: 0; gap: 0.625rem; }
+    .vb-sv output { font-size: 1.5rem; }
+    .vb-res {
+        grid-template-columns: auto auto minmax(0, 1fr);
+        gap: 0.125rem 1.25rem;
+        align-items: center;
+        margin-top: 0.25rem;
+        padding: 0.375rem 0.625rem;
+    }
+    .vb-big .vb-k { font-size: 0.6875rem; }
+    .vb-big b { font-size: 1.625rem; }
+    .vb-big .vb-s, .vb-bars { display: none; }
+    .vb-mini { display: block; }
+    .vb-fig { margin-top: 0.25rem; }
+    .vb-warn { min-height: 0; margin-top: 0.125rem; font-size: 0.75rem; }
+}
+@media (max-width: 640px) and (min-height: 560px) and (orientation: portrait) {
+    .vb-out { margin: 0 -0.875rem; padding-left: 0.875rem; padding-right: 0.875rem; }
 }
