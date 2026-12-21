@@ -57,6 +57,14 @@ Reihenfolge nach Absprache vom 09.12.2026: Prüfungsrelevantes zuerst.
 - [ ] **Schneelast für Dächer (Modul 3)** – s = μ · s_k nach DIN EN 1991-1-3 mit NA: Schneelastzone, Geländehöhe, Formbeiwert für Flachdach; Übergabe als zusätzliche Streckenlast an Modul 4 (die Rechnung gibt es seit Labor 5.0 im Rechenkern: `schneelastBoden`, genutzt in Modul 9)
 - [ ] **Bemessung (Modul 6)** – W_erf = M_Ed / f_d berechnen (bzw. M / σ_zul im alten Verfahren) und ein passendes Profil aus einer Tabelle wählen (Holzbalken b × h, IPE/HEA)
 
+### Projekt Fahrradunterstand (Modul 9 und 10): Befunde aus der Prüfung des Rechenkerns vom 21.12.2026
+
+- [x] **k_mod je Lastkombination** – bisher nur 1,35 G + 1,5 S mit k_mod = 0,9. Jetzt zusätzlich „nur Eigengewicht“ 1,35 G mit k_mod = 0,6 (ständig, DIN EN 1995-1-1, 3.1.3(2)): Pfette (Biegung, Schub), Innenstütze (Knicken, Querdruck) und in Modul 10 als LK 4. Bei schwerem Dach (Gründach) maßgebend; Beispiel intensives Gründach, C24 12 cm, L = 3,00 m: vorher 12/20 als ausreichend angezeigt, nötig 12/22. Rechenweg zeigt den Vergleich E_d / k_mod – Modul 9 Version 1.1, Modul 10 Version 1.1 / Labor 5.1
+- [x] **Modul 10, LK 3 (Dach im Sog)** – die waagerechte Dachkraft quer wurde mit c_f,Druck gerechnet; jetzt mit |c_f,Sog| · sin α (Pult- und Flachdach). Beispiel Pultdach 20°, offen: 4,3 statt richtig 6,7 kN für die ganze Anlage. Kopfverschiebung mit dem ungünstigeren Windfall – Modul 10 Version 1.1 / Labor 5.1
+- [ ] **Weitere Kombinationen mit Sog** – z. B. 1,35 G + 0,75 S + 1,5 W_Sog (Druck mit großem Moment); nach Abschätzung meist nicht maßgebend, weil σ_m überwiegt – bei Bedarf ergänzen
+- [ ] **Rückwand c_p,net = 1,3** – eine Rückwand am offenen Unterstand wirkt eher wie eine freistehende Wand (DIN EN 1991-1-4, 7.4.1, Tabelle 7.9: c_p,net je nach Bereich und l/h etwa 1,2 bis 3,4); 1,3 liegt an freien Enden auf der unsicheren Seite
+- [ ] **Satteldach** – Wd und Wu mit den c_f-Werten des Pultdachs (Tabelle 7.6); für das Satteldach gilt Tabelle 7.7
+
 ### Projekt Fahrradunterstand (Modul 9 und 10): im Tabellenbuch prüfen
 
 - [ ] **Rissbeiwert k_cr beim Schubnachweis** – gerechnet mit 0,67 (Empfehlung DIN EN 1995-1-1, 6.1.7); der deutsche NA nennt k_cr = 2,0 / f_v,k für Vollholz (C24: 0,5) und 2,5 / f_v,k für BSH (0,71)

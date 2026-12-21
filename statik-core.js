@@ -1114,6 +1114,9 @@ const STREBEN_VB = [8, 10, 12, 14, 16];
 // Beiwerte der Vorbemessung
 //   kmod 0,9:  Nutzungsklasse 2 (überdacht, offen), kurze Lasteinwirkung (Schnee bis NN + 1000 m; Wind ist kurz
 //              bis sehr kurz, 0,9 liegt auf der sicheren Seite) – DIN EN 1995-1-1, Tabelle 3.1 mit NA
+//   kmodG 0,6: ständige Lasteinwirkung für die Kombination nur aus Eigengewicht (1,35 · G). Nach DIN EN 1995-1-1,
+//              3.1.3(2) gilt je Kombination k_mod der Last mit der kürzesten Dauer; jede Kombination wird für sich
+//              nachgewiesen. Bei schwerem Dach (Gründach) ist 1,35 · G mit k_mod = 0,6 oft maßgebend.
 //   gammaM 1,3: Vollholz und Brettschichtholz – DIN EN 1995-1-1/NA, Tabelle NA.2
 //   kcr 0,67:  Rissbeiwert beim Schubnachweis, Empfehlung in DIN EN 1995-1-1, 6.1.7(2).
 //              Offen: Der deutsche NA nennt k_cr = 2,0 / f_v,k für Vollholz (C24: 0,5) und 2,5 / f_v,k für BSH (0,71) – bitte prüfen.
@@ -1121,7 +1124,7 @@ const STREBEN_VB = [8, 10, 12, 14, 16];
 //   wichte 5:  kN/m³, Nadelholz auf der sicheren Seite (DIN EN 1991-1-1, Tabelle A.3: C24 4,2, GL24h 3,7 – wie in Modul 3)
 //   mu 0,8:    Formbeiwert μ₁ der Schneelast für 0° ≤ α ≤ 30° – DIN EN 1991-1-3, Tabelle 5.2
 //   psi0S 0,5, psi0W 0,6: Kombinationsbeiwerte Schnee (bis NN + 1000 m) und Wind – DIN EN 1990/NA, Tabelle NA.A.1.1
-const HOLZBAU_VB = { kmod: 0.9, gammaM: 1.3, kcr: 0.67, kdef: 0.8, wichte: 5.0, mu: 0.8, psi0S: 0.5, psi0W: 0.6 };
+const HOLZBAU_VB = { kmod: 0.9, kmodG: 0.6, gammaM: 1.3, kcr: 0.67, kdef: 0.8, wichte: 5.0, mu: 0.8, psi0S: 0.5, psi0W: 0.6 };
 
 // Charakteristische Schneelast auf dem Boden s_k [kN/m²] nach DIN EN 1991-1-3/NA, Gleichungen NA.1 bis NA.3:
 //   Zone 1: s_k = 0,19 + 0,91 · ((A + 140) / 760)² ≥ 0,65     Zone 2: 0,25 + 1,91 · (…)² ≥ 0,85
@@ -1168,7 +1171,10 @@ function knickbeiwertHolz(holz, sk, a) {
 //             grenze (300 für L/300 bzw. 200), kriechen (true: Eigengewicht mit 1 + k_def) }
 // L [m] Spannweite, b [cm] Breite der Pfette.
 // Lasten: g = (g_E + g_UK) / cos α (auf den Grundriss), s = μ₁ · s_k;
-//   g_k = g · e + γ · b · h, q_k = s · e (Schnee als veränderliche Last), E_d = 1,35 · g_k + 1,5 · q_k
+//   g_k = g · e + γ · b · h, q_k = s · e (Schnee als veränderliche Last)
+// Kombinationen: E_d = 1,35 · g_k + 1,5 · q_k mit k_mod = 0,9 (Schnee: kurz) und E_d,G = 1,35 · g_k mit k_mod = 0,6
+//   (ständig). Maßgebend für Biegung und Schub ist der größere Wert E_d / k_mod (lk: 'G+S' bzw. 'G').
+//   Ed, MEd, VEd gehören immer zu G + S, EdG, MEdG, VEdG zu „nur G“.
 // Nachweise: Biegung σ_m = M_Ed / W ≤ f_m,d, Durchbiegung w = 5 q L⁴ / (384 E I) ≤ L / grenze
 //   (charakteristisch, q = g_k · (1 + k_def) + q_k bzw. ohne Kriechen g_k + q_k), Schub τ = 1,5 V_Ed / (k_cr · b · h) ≤ f_v,d.
 // Die erforderliche Höhe hängt über das Eigengewicht von h ab und wird iteriert. Danach wird die nächste
@@ -1180,6 +1186,8 @@ function bemessePfette(L, b, eingabe) {
     const s = HOLZBAU_VB.mu * eingabe.sk;
     const fmd = HOLZBAU_VB.kmod * holz.fmk / HOLZBAU_VB.gammaM;
     const fvd = HOLZBAU_VB.kmod * holz.fvk / HOLZBAU_VB.gammaM;
+    const fmdG = HOLZBAU_VB.kmodG * holz.fmk / HOLZBAU_VB.gammaM;
+    const fvdG = HOLZBAU_VB.kmodG * holz.fvk / HOLZBAU_VB.gammaM;
     const kcr = HOLZBAU_VB.kcr;
     // Schnittgrößen und erforderliche Höhen [mm] für eine angenommene Höhe h [m] (Eigengewicht)
     const fuerHoehe = h => {
@@ -1187,14 +1195,17 @@ function bemessePfette(L, b, eingabe) {
         const gk = gA * eingabe.e + gEigen;
         const qk = s * eingabe.e;
         const Ed = TEILSICHERHEIT.G * gk + TEILSICHERHEIT.Q * qk;
+        const EdG = TEILSICHERHEIT.G * gk;
+        const lk = EdG / HOLZBAU_VB.kmodG > Ed / HOLZBAU_VB.kmod ? 'G' : 'G+S';
         const qw = gk * (eingabe.kriechen ? 1 + HOLZBAU_VB.kdef : 1) + qk;
         const MEd = Ed * L * L / 8, VEd = Ed * L / 2;
-        const Werf = MEd * 1e6 / fmd;                                        // mm³
+        const MEdG = EdG * L * L / 8, VEdG = EdG * L / 2;
+        const Werf = Math.max(MEd / fmd, MEdG / fmdG) * 1e6;                 // mm³
         const Ierf = 5 * qw * Math.pow(Lmm, 3) * eingabe.grenze / (384 * holz.E);   // mm⁴
         const hM = Math.sqrt(6 * Werf / bmm);
         const hW = Math.cbrt(12 * Ierf / bmm);
-        const hV = 1.5 * VEd * 1e3 / (bmm * kcr * fvd);
-        return { gEigen, gk, qk, Ed, qw, MEd, VEd, Werf, Ierf, hM, hW, hV, h: Math.max(hM, hW, hV) };
+        const hV = 1.5 * Math.max(VEd / fvd, VEdG / fvdG) * 1e3 / (bmm * kcr);
+        return { gEigen, gk, qk, Ed, EdG, lk, qw, MEd, VEd, MEdG, VEdG, Werf, Ierf, hM, hW, hV, h: Math.max(hM, hW, hV) };
     };
     let h = 0.1, r = fuerHoehe(h);
     for (let i = 0; i < 8; i++) { r = fuerHoehe(h); h = Math.max(r.h / 1000, 0.05); }
@@ -1204,40 +1215,60 @@ function bemessePfette(L, b, eingabe) {
     if (hs) {
         const hm = hs * 10, rr = fuerHoehe(hs / 100);
         const W = bmm * hm * hm / 6, I = bmm * Math.pow(hm, 3) / 12;
-        const sigma = rr.MEd * 1e6 / W;
+        const sigma = rr.MEd * 1e6 / W, sigmaG = rr.MEdG * 1e6 / W;
         const w = Lmm > 0 ? 5 * rr.qw * Math.pow(Lmm, 4) / (384 * holz.E * I) : 0;
         const wGrenz = Lmm / eingabe.grenze;
-        const tau = 1.5 * rr.VEd * 1e3 / (bmm * kcr * hm);
-        nachweis = { hs, W, I, sigma, w, wGrenz, tau, etaM: sigma / fmd, etaW: wGrenz > 0 ? w / wGrenz : 0, etaV: tau / fvd, last: rr };
+        const tau = 1.5 * rr.VEd * 1e3 / (bmm * kcr * hm), tauG = 1.5 * rr.VEdG * 1e3 / (bmm * kcr * hm);
+        nachweis = {
+            hs, W, I, sigma, sigmaG, w, wGrenz, tau, tauG, lk: rr.lk,
+            etaM: Math.max(sigma / fmd, sigmaG / fmdG), etaW: wGrenz > 0 ? w / wGrenz : 0, etaV: Math.max(tau / fvd, tauG / fvdG), last: rr
+        };
     }
-    return Object.assign({}, r, { massgebend, hs, nachweis, fmd, fvd, gA, s });
+    return Object.assign({}, r, { massgebend, hs, nachweis, fmd, fvd, fmdG, fvdG, gA, s });
 }
 
 // ---------- Modul 9: Innenstütze unter Dachlast (ohne Wind) ----------
 // eingabe = { holz, H [m] Stützenhöhe, beta (1 Pendelstütze, 2 eingespannt), konstruktiv (true: mind. 12/12 und so
-//             breit wie die Pfette) }
-// L [m] Spannweite (je ein halbes Feld links und rechts), Ed [kN/m] Bemessungslast der Pfette, b [cm] Breite der Pfette.
+//             breit wie die Pfette), EdG [kN/m] Bemessungslast der Pfette nur aus Eigengewicht 1,35 · g_k }
+// L [m] Spannweite (je ein halbes Feld links und rechts), Ed [kN/m] Bemessungslast der Pfette 1,35 · g_k + 1,5 · q_k,
+// b [cm] Breite der Pfette.
 // Knicken: N_Ed = E_d · L + 1,35 · γ · a² · H ≤ k_c · f_c,0,d · A, Schlankheit λ ≤ 150.
 // Querdruck in der Pfette über der Stütze (Pfettenstoß in Stützenmitte): je Pfettenende A_Ed = E_d · L / 2 auf der
 //   Fläche b_wirk · l_ef mit b_wirk = min(a, b) und l_ef = a/2 + 30 mm (DIN EN 1995-1-1, 6.1.5),
 //   σ_c,90 ≤ k_c,90 · f_c,90,d.
+// Beide Nachweise für G + S (k_mod = 0,9) und, wenn EdG angegeben ist, für „nur G“ (k_mod = 0,6); angezeigt wird der
+//   maßgebende Lastfall (lk bzw. lk90 'G+S' oder 'G' mit den zugehörigen N_Ed, f_c,0,d bzw. A_Ed, f_c,90,d).
 function bemesseStuetzeVertikal(L, Ed, b, eingabe) {
     const holz = eingabe.holz;
     const skl = eingabe.beta * eingabe.H * 1000;               // Knicklänge in mm
-    const fcd = HOLZBAU_VB.kmod * holz.fc0k / HOLZBAU_VB.gammaM;
+    const fd = (kmod, fk) => kmod * fk / HOLZBAU_VB.gammaM;
+    const fcd = fd(HOLZBAU_VB.kmod, holz.fc0k);
     const kc90 = holz.kc90;
-    const f90d = HOLZBAU_VB.kmod * holz.fc90k / HOLZBAU_VB.gammaM;
-    const AEd = Ed * L / 2;
+    // Lastfälle: G + S immer, „nur G“ nur mit eingabe.EdG
+    const faelle = [{ lk: 'G+S', Ed, kmod: HOLZBAU_VB.kmod }];
+    if (eingabe.EdG !== undefined && eingabe.EdG !== null) faelle.push({ lk: 'G', Ed: eingabe.EdG, kmod: HOLZBAU_VB.kmodG });
+    // Querdruck: maßgebend ist der größere Wert E_d / k_mod (keine weitere Last)
+    const q90 = faelle.reduce((x, y) => (y.Ed / y.kmod > x.Ed / x.kmod ? y : x));
+    const f90d = fd(q90.kmod, holz.fc90k), AEd = q90.Ed * L / 2;
     const pruefe = a => {
         const am = a * 10, A = am * am;
         const kn = knickbeiwertHolz(holz, skl / 1000, a);
-        const NEd = Ed * L + TEILSICHERHEIT.G * HOLZBAU_VB.wichte * Math.pow(a / 100, 2) * eingabe.H;
+        const eigen = TEILSICHERHEIT.G * HOLZBAU_VB.wichte * Math.pow(a / 100, 2) * eingabe.H;
+        // Knicken: Lastfall mit der größten Ausnutzung (das Eigengewicht der Stütze gehört zu G)
+        const kn1 = faelle.map(c => {
+            const NEd = c.Ed * L + eigen, fc = fd(c.kmod, holz.fc0k);
+            return { lk: c.lk, kmod: c.kmod, NEd, fcd: fc, eta: NEd * 1e3 / A / (kn.kc * fc) };
+        }).reduce((x, y) => (y.eta > x.eta ? y : x));
+        const NEd = kn1.NEd;
         const sigma = NEd * 1e3 / A;
-        const NRd = kn.kc * fcd * A / 1e3;
+        const NRd = kn.kc * kn1.fcd * A / 1e3;
         const bw = Math.min(a, b) * 10, lef = am / 2 + 30;
         const sigma90 = AEd * 1e3 / (bw * lef);
         const FRd = kc90 * f90d * bw * lef / 1e3;
-        return { a, i: kn.i, lam: kn.lam, lr: kn.lr, kc: kn.kc, NEd, sigma, A, NRd, eta: sigma / (kn.kc * fcd), bw, lef, sigma90, FRd, eta90: sigma90 / (kc90 * f90d) };
+        return {
+            a, i: kn.i, lam: kn.lam, lr: kn.lr, kc: kn.kc, lk: kn1.lk, kmod: kn1.kmod, fcd: kn1.fcd, NEd, eigen, sigma, A, NRd, eta: kn1.eta,
+            bw, lef, sigma90, FRd, eta90: sigma90 / (kc90 * f90d)
+        };
     };
     const liste = STUETZEN_VB.map(pruefe);
     const knicken = liste.find(c => c.eta <= 1 && c.lam <= 150) || null;
@@ -1248,7 +1279,7 @@ function bemesseStuetzeVertikal(L, Ed, b, eingabe) {
     const massgebend = minA >= 99 ? '–'
         : minA === aK && aK >= a9 && aK >= aC ? 'Knicken'
             : minA === a9 && a9 >= aC ? 'Querdruck (Auflagerpressung)' : 'konstruktive Regel';
-    return { knicken, querdruck, wahl, massgebend, fcd, f90d, kc90, skl, liste, AEd };
+    return { knicken, querdruck, wahl, massgebend, fcd, f90d, kc90, skl, liste, AEd, lk90: q90.lk, kmod90: q90.kmod };
 }
 
 // ---------- Modul 10: Stütze unter Wind ----------
@@ -1267,11 +1298,14 @@ const WIND_DACH_CF = {
 // Stütze: c_f = 2,0 für den scharfkantigen Quadratquerschnitt (DIN EN 1991-1-4, 7.6: c_f,0 ≈ 2,1 bei d/b = 1,
 //   ohne Abminderung – vereinfachte Annahme).
 const WIND_VB = { cpWand: 1.3, cfStuetze: 2.0, latte: 0.7, pfetteEigen: 0.12 };
-// Lastfälle (DIN EN 1990/NA): Wind führend, Schnee führend und abhebender Wind mit günstigem Eigengewicht
+// Lastfälle (DIN EN 1990/NA): Wind führend, Schnee führend, abhebender Wind mit günstigem Eigengewicht und nur
+// Eigengewicht. k_mod je Lastfall nach der Last mit der kürzesten Dauer (DIN EN 1995-1-1, 3.1.3(2)): mit Schnee oder
+// Wind 0,9, nur Eigengewicht 0,6 (ständig). Reihenfolge nicht ändern: Modul 10 liest lk[0] und lk[2] direkt.
 const WIND_LASTFAELLE = [
-    { n: 'LK 1 – Wind führend', g: 1.35, s: 1.5 * HOLZBAU_VB.psi0S, w: 1.5, sog: false, f: '1,35 G + 0,75 S + 1,5 W' },
-    { n: 'LK 2 – Schnee führend', g: 1.35, s: 1.5, w: 1.5 * HOLZBAU_VB.psi0W, sog: false, f: '1,35 G + 1,5 S + 0,9 W' },
-    { n: 'LK 3 – Wind, Dach im Sog', g: 1.0, s: 0, w: 1.5, sog: true, f: '1,0 G + 1,5 W' }
+    { n: 'LK 1 – Wind führend', g: 1.35, s: 1.5 * HOLZBAU_VB.psi0S, w: 1.5, sog: false, kmod: HOLZBAU_VB.kmod, f: '1,35 G + 0,75 S + 1,5 W' },
+    { n: 'LK 2 – Schnee führend', g: 1.35, s: 1.5, w: 1.5 * HOLZBAU_VB.psi0W, sog: false, kmod: HOLZBAU_VB.kmod, f: '1,35 G + 1,5 S + 0,9 W' },
+    { n: 'LK 3 – Wind, Dach im Sog', g: 1.0, s: 0, w: 1.5, sog: true, kmod: HOLZBAU_VB.kmod, f: '1,0 G + 1,5 W' },
+    { n: 'LK 4 – nur Eigengewicht', g: 1.35, s: 0, w: 0, sog: false, kmod: HOLZBAU_VB.kmodG, f: '1,35 G' }
 ];
 
 // Wert aus einer Tabelle für α = 0°, 5°, …, 30° linear interpolieren (außerhalb: Randwert)
@@ -1316,19 +1350,23 @@ function windMitHoehe(P, H) {
 
 // Charakteristische Lasten für Stützen a/a [cm]:
 //   G, S, W_Druck, W_Sog: Normalkräfte aus der Einzugsfläche L_f · T/2 (Dach, Pfette 0,12 kN/m, Stütze)
-//   Horizontalkräfte der ganzen Anlage aus dem Dach: quer (c_f · sin α + c_fr) · q_p · A_Dach, längs c_fr · q_p · A_Dach
-//   (Satteldach: kein waagerechter Anteil aus c_f, vereinfacht); Wände c_p,net · q_p, Stütze c_f · q_p · a.
+//   Horizontalkräfte der ganzen Anlage aus dem Dach: quer (c_f · sin α + c_fr) · q_p · A_Dach, längs c_fr · q_p · A_Dach.
+//   Quer bei Druck mit c_f,Druck (FhQ), bei Sog mit |c_f,Sog| (FhQSog): Die Dachkraft steht senkrecht auf der
+//   Dachfläche, ihr waagerechter Anteil wächst mit |c_f|. (Satteldach: kein waagerechter Anteil aus c_f, vereinfacht.)
+//   Wände c_p,net · q_p, Stütze c_f · q_p · a.
 function windLasten(a, P) {
     const am = a / 100, ca = Math.cos(P.alpha * Math.PI / 180), Av = P.Lf * P.e;
     const gA = (P.gE + P.gUK) / ca, Ar = P.G * P.T / ca;
     const G = gA * Av + WIND_VB.pfetteEigen * P.Lf + HOLZBAU_VB.wichte * am * am * P.H;
     const S = HOLZBAU_VB.mu * P.sk * Av;
     const Wd = P.cfDruck * P.qp * Av, Wu = Math.abs(P.cfSog) * P.qp * Av;
-    const sh = P.dach === 'sattel' ? 0 : P.cfDruck * Math.sin(P.alpha * Math.PI / 180);
+    const sinA = P.dach === 'sattel' ? 0 : Math.sin(P.alpha * Math.PI / 180);
+    const sh = P.cfDruck * sinA, shSog = Math.abs(P.cfSog) * sinA;
     const hw = P.zo - P.zu, zm = (P.zu + P.zo) / 2, mitWand = P.waende !== 'offen', mitSeiten = P.waende === 'rs';
     const cw = WIND_VB.cpWand * P.phiW * P.qp;
     return {
-        G, S, Wd, Wu, Av, Ar, gA, sh, FhQ: (sh + P.cfr) * P.qp * Ar, FhL: P.cfr * P.qp * Ar, hw, zm, mitWand, mitSeiten,
+        G, S, Wd, Wu, Av, Ar, gA, sh, shSog, FhQ: (sh + P.cfr) * P.qp * Ar, FhQSog: (shSog + P.cfr) * P.qp * Ar, FhL: P.cfr * P.qp * Ar,
+        hw, zm, mitWand, mitSeiten,
         wW: mitWand ? cw * P.Lf : 0, FW: mitWand ? cw * P.G * hw : 0, FS: mitSeiten ? cw * P.T * hw : 0,
         wP: WIND_VB.cfStuetze * P.qp * am
     };
@@ -1338,17 +1376,19 @@ function windLasten(a, P) {
 //   Eingespannt ('ein'): Dachkraft verteilt auf alle Stützen, Rückwand (quer) und Wind auf die Stütze direkt.
 //   Strebe ('str'): Dach, Wand (Anteil z_m / H) und Stützen (halb) gehen über das Dach zu den ausgesteiften Stützen:
 //   quer 2 Stück (Stirnseiten), längs nS Stück in der Rückwand.
-function windHorizontal(Ld, P, richtung, system) {
+//   sog = true: Dach im Sog (Lastfall 3), quer mit FhQSog statt FhQ.
+function windHorizontal(Ld, P, richtung, system, sog) {
+    const FhQ = sog ? Ld.FhQSog : Ld.FhQ;
     if (system === 'ein') {
         if (richtung === 'q') {
             const ws = Ld.mitWand ? [[Ld.wW, P.zu, P.zo, 'Rückwand']] : [];
             ws.push([Ld.wP, 0, P.H, 'Stütze']);
-            return { Ph: Ld.FhQ / P.nP, ws };
+            return { Ph: FhQ / P.nP, ws };
         }
         return { Ph: (Ld.FhL + Ld.FS) / P.nP, ws: [[Ld.wP, 0, P.H, 'Stütze']] };
     }
     const stuetzen = P.nP * Ld.wP * P.H / 2;
-    const dachF = richtung === 'q' ? Ld.FhQ : Ld.FhL;
+    const dachF = richtung === 'q' ? FhQ : Ld.FhL;
     const wandF = (richtung === 'q' ? Ld.FW : Ld.FS) * Ld.zm / P.H;
     const gesamt = dachF + wandF + stuetzen, nS = richtung === 'q' ? 2 : P.nS;
     return { Ph: gesamt / nS, ws: [], gesamt, dachF, wandF, stuetzen, nS };
@@ -1377,12 +1417,13 @@ function windMomentKragstuetze(h, H, z) {
 }
 
 // Interaktion Druck + Biegung (DIN EN 1995-1-1, Gl. 6.23 vereinfacht: σ_c / (k_c · f_c,0,d) + σ_m / f_m,d ≤ 1)
-// bzw. Zug + Biegung (Gl. 6.17: σ_t / f_t,0,d + σ_m / f_m,d ≤ 1). N_Ed > 0 = Druck.
-function interaktionHolz(holz, NEd, MEd, a, kc) {
+// bzw. Zug + Biegung (Gl. 6.17: σ_t / f_t,0,d + σ_m / f_m,d ≤ 1). N_Ed > 0 = Druck. kmod: Standard 0,9 (HOLZBAU_VB.kmod).
+function interaktionHolz(holz, NEd, MEd, a, kc, kmod) {
+    const km = kmod === undefined ? HOLZBAU_VB.kmod : kmod;
     const am = a * 10, A = am * am, W = Math.pow(am, 3) / 6;
-    const fc = HOLZBAU_VB.kmod * holz.fc0k / HOLZBAU_VB.gammaM;
-    const fm = HOLZBAU_VB.kmod * holz.fmk / HOLZBAU_VB.gammaM;
-    const ft = HOLZBAU_VB.kmod * holz.ft0k / HOLZBAU_VB.gammaM;
+    const fc = km * holz.fc0k / HOLZBAU_VB.gammaM;
+    const fm = km * holz.fmk / HOLZBAU_VB.gammaM;
+    const ft = km * holz.ft0k / HOLZBAU_VB.gammaM;
     const sm = MEd * 1e6 / W;
     if (NEd >= 0) {
         const sc = NEd * 1e3 / A;
@@ -1394,31 +1435,38 @@ function interaktionHolz(holz, NEd, MEd, a, kc) {
 
 // Nachweis einer Stütze a/a [cm] für eine Windrichtung ('q' quer, 'l' längs) und ein System ('ein' | 'str').
 // ok: Interaktion ≤ 1, Kopfverschiebung w ≤ H / grenze (charakteristisch) und λ ≤ 150.
+// h: Horizontallasten bei Druck auf dem Dach (LK 1, 2), hSog: bei Sog (LK 3); jeder Lastfall trägt seine in lk[i].h.
+// Die Kopfverschiebung gilt für den ungünstigeren der beiden Windfälle.
 function windNachweis(a, P, richtung, system) {
-    const holz = P.holz, Ld = windLasten(a, P), h = windHorizontal(Ld, P, richtung, system);
+    const holz = P.holz, Ld = windLasten(a, P);
+    const h = windHorizontal(Ld, P, richtung, system), hSog = windHorizontal(Ld, P, richtung, system, true);
     const EI = holz.E * Math.pow(a * 10, 4) / 12 / 1e9, wGrenz = P.H * 1000 / P.grenze;   // kNm², mm
     const normalkraft = c => (c.sog ? c.g * Ld.G - c.w * Ld.Wu : c.g * Ld.G + c.s * Ld.S + c.w * Ld.Wd);
     if (system === 'ein') {
-        const kr = windKragstuetze(h, P.H), K = knickbeiwertHolz(holz, 2 * P.H, a);
+        const kr = windKragstuetze(h, P.H), krSog = windKragstuetze(hSog, P.H), K = knickbeiwertHolz(holz, 2 * P.H, a);
         const lk = WIND_LASTFAELLE.map(c => {
-            const NEd = normalkraft(c), MEd = c.w * kr.M;
-            return Object.assign({}, c, { NEd, MEd, VEd: c.w * kr.V }, interaktionHolz(holz, NEd, MEd, a, K.kc));
+            const k = c.sog ? krSog : kr, NEd = normalkraft(c), MEd = c.w * k.M;
+            return Object.assign({}, c, { h: c.sog ? hSog : h, NEd, MEd, VEd: c.w * k.V }, interaktionHolz(holz, NEd, MEd, a, K.kc, c.kmod));
         });
         const mg = lk.reduce((x, y) => (y.e > x.e ? y : x));
-        const w = kr.dEI / EI * 1000;
-        return { system, richtung, a, Ld, h, kr, K, lk, mg, w, wGrenz, etaW: w / wGrenz, EI, ok: mg.e <= 1 && w <= wGrenz && K.lam <= 150, eta: mg.e };
+        const w = Math.max(kr.dEI, krSog.dEI) / EI * 1000;
+        return {
+            system, richtung, a, Ld, h, hSog, kr, krSog, K, lk, mg, w, wGrenz, etaW: w / wGrenz, EI,
+            ok: mg.e <= 1 && w <= wGrenz && K.lam <= 150, eta: mg.e
+        };
     }
     const an = P.an, k = P.H - an, ph = P.phi * Math.PI / 180;
     const c = an / Math.tan(ph), ls = an / Math.sin(ph);
     const K = knickbeiwertHolz(holz, Math.max(an, 2 * k), a), K2 = knickbeiwertHolz(holz, an, a);
     const lk = WIND_LASTFAELLE.map(cc => {
-        const NEd = normalkraft(cc), Fd = cc.w * h.Ph, MEd = Fd * k, R = Fd * P.H / an;
+        const hh = cc.sog ? hSog : h;
+        const NEd = normalkraft(cc), Fd = cc.w * hh.Ph, MEd = Fd * k, R = Fd * P.H / an;
         const Vs = R * Math.tan(ph), S = R / Math.cos(ph);
-        const r1 = interaktionHolz(holz, NEd, MEd, a, K.kc), r2 = interaktionHolz(holz, NEd - Vs, MEd, a, K2.kc);
-        return Object.assign({}, cc, { NEd, Fd, MEd, R, Vs, S, Z: Vs - NEd, VEd: Fd }, r1.e >= r2.e ? r1 : r2);
+        const r1 = interaktionHolz(holz, NEd, MEd, a, K.kc, cc.kmod), r2 = interaktionHolz(holz, NEd - Vs, MEd, a, K2.kc, cc.kmod);
+        return Object.assign({}, cc, { h: hh, NEd, Fd, MEd, R, Vs, S, Z: Vs - NEd, VEd: Fd }, r1.e >= r2.e ? r1 : r2);
     });
     const mg = lk.reduce((x, y) => (y.e > x.e ? y : x));
-    const w = h.Ph * k * k * (an + k) / 3 / EI * 1000;
+    const w = Math.max(h.Ph, hSog.Ph) * k * k * (an + k) / 3 / EI * 1000;
     const Smax = Math.max.apply(null, lk.map(x => x.S));
     const streben = STREBEN_VB.map(s => {
         const Ks = knickbeiwertHolz(holz, ls, s);
@@ -1427,7 +1475,7 @@ function windNachweis(a, P, richtung, system) {
     });
     const strebe = streben.find(x => x.ok && x.s >= (P.konstruktiv ? 10 : 0)) || null;
     return {
-        system, richtung, a, Ld, h, K, K2, lk, mg, w, wGrenz, etaW: w / wGrenz, EI, ok: mg.e <= 1 && w <= wGrenz && K.lam <= 150,
+        system, richtung, a, Ld, h, hSog, K, K2, lk, mg, w, wGrenz, etaW: w / wGrenz, EI, ok: mg.e <= 1 && w <= wGrenz && K.lam <= 150,
         eta: mg.e, an, k, c, ls, Smax, streben, strebe,
         Z: Math.max.apply(null, lk.map(x => x.Z)), Hd: Math.max.apply(null, lk.map(x => x.Fd))
     };

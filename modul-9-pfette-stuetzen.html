@@ -284,8 +284,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.0"></script>
-    <script src="statik-core.js?v=f4aa0458c6"></script>
+    <script src="version.js?v=5.1"></script>
+    <script src="statik-core.js?v=9d8f957e82"></script>
     <script>
     (function () {
         const $ = id => document.getElementById(id);
@@ -467,16 +467,17 @@
 
             const pf = bemessePfette(L, b, pfettenEingabe(P));
             const u = pf.nachweis, ru = u ? u.last : pf;
-            const st = bemesseStuetzeVertikal(L, ru.Ed, b, { holz, H: P.H, beta: P.beta, konstruktiv: P.kr });
+            const st = bemesseStuetzeVertikal(L, ru.Ed, b, { holz, H: P.H, beta: P.beta, konstruktiv: P.kr, EdG: ru.EdG });
             const sr = st.wahl;
             S = { L, P, pf, st, b };
 
             $('rP').textContent = pf.hs ? `${b}/${pf.hs}` : `${b}/?`;
-            $('rPm').textContent = `cm · ${holz.name} · maßgebend: ${pf.massgebend}`;
+            const nurG = ru.lk === 'G', pfMass = pf.massgebend + (nurG && (pf.massgebend === 'Biegung' || pf.massgebend === 'Schub') ? ' (nur G)' : '');
+            $('rPm').textContent = `cm · ${holz.name} · maßgebend: ${pfMass}`;
             $('rS').textContent = sr ? `${sr.a}/${sr.a}` : '–';
             $('rSm').textContent = sr ? `cm · maßgebend: ${st.massgebend} · trägt ${f(sr.NRd, 0)} kN, vorhanden ${f(sr.NEd, 1)} kN` : 'cm · kein Maß bis 24/24 ausreichend';
             const mx = u ? Math.max(u.etaM, u.etaW, u.etaV) : NaN;
-            $('mini').innerHTML = u ? `Pfette <b>${Math.round(mx * 100)} %</b> (${pf.massgebend})<br>Stütze <b>${sr ? Math.round(Math.max(sr.eta, sr.eta90) * 100) + ' %' : '–'}</b> (${f(sr ? sr.NEd : NaN, 1)} kN)` : '';
+            $('mini').innerHTML = u ? `Pfette <b>${Math.round(mx * 100)} %</b> (${pfMass})<br>Stütze <b>${sr ? Math.round(Math.max(sr.eta, sr.eta90) * 100) + ' %' : '–'}</b> (${f(sr ? sr.NEd : NaN, 1)} kN)` : '';
             $('bars').innerHTML = u ? balken('Biegung', u.etaM) + balken('Durchbiegung', u.etaW) + balken('Schub', u.etaV) + (sr ? balken('Knicken Stütze', sr.eta) + balken('Querdruck', sr.eta90) : '') : '';
             let w = '';
             if (!pf.hs) w = `Kein Standardmaß bis h = ${holz.pfetteH[holz.pfetteH.length - 1]} cm – größere Breite oder BSH wählen.`;
@@ -485,29 +486,33 @@
             $('warn').textContent = w;
 
             // Rechenweg Pfette
-            const fmd = pf.fmd;
+            // Maßgebender Lastfall für Biegung und Schub: der größere Wert E_d / k_mod
+            const lkM = nurG ? { Ed: ru.EdG, MEd: ru.MEdG, VEd: ru.VEdG, kmod: HOLZBAU_VB.kmodG, fmd: pf.fmdG, fvd: pf.fvdG, n: 'nur G' }
+                : { Ed: ru.Ed, MEd: ru.MEd, VEd: ru.VEd, kmod: HOLZBAU_VB.kmod, fmd: pf.fmd, fvd: pf.fvd, n: 'G + S' };
+            const vgl = (x, k) => `${f(x)} / ${f(k, 1)} = ${f(x / k)}`;
             $('rw').innerHTML = [
                 `Flächenlasten (charakteristisch): g = (g<sub>E</sub> + g<sub>UK</sub>) / cos α = (${f(P.gE)} + ${f(P.gUK)}) / cos ${P.alpha}° = <b>${f(pf.gA)} kN/m²</b>; Schnee s = μ<sub>1</sub> · s<sub>k</sub> = 0,8 · ${f(P.sk)} = <b>${f(pf.s)} kN/m²</b>`,
                 `Einzugsbreite e = ${P.eTxt} = <b>${f(P.e)} m</b>`,
                 `Streckenlasten auf der Pfette: g<sub>k</sub> = g · e + γ<sub>Holz</sub> · b · h = ${f(pf.gA * P.e)} + ${f(ru.gEigen, 3)} = <b>${f(ru.gk)} kN/m</b>; q<sub>k</sub> = s · e = <b>${f(ru.qk)} kN/m</b> <span class="vb-m">(Schnee als veränderliche Last)</span>`,
                 `Bemessungswerte: g<sub>d</sub> = 1,35 · g<sub>k</sub> = ${f(1.35 * ru.gk)} kN/m; q<sub>d</sub> = 1,5 · q<sub>k</sub> = ${f(1.5 * ru.qk)} kN/m; E<sub>d</sub> = g<sub>d</sub> + q<sub>d</sub> = <b>${f(ru.Ed)} kN/m</b>`,
-                `M<sub>Ed</sub> = E<sub>d</sub> · L² / 8 = ${f(ru.Ed)} · ${f(L)}² / 8 = <b>${f(ru.MEd)} kNm</b>; V<sub>Ed</sub> = E<sub>d</sub> · L / 2 = <b>${f(ru.VEd)} kN</b>`,
-                `Festigkeit: f<sub>m,d</sub> = k<sub>mod</sub> · f<sub>m,k</sub> / γ<sub>M</sub> = 0,9 · ${holz.fmk} / 1,3 = <b>${f(fmd, 1)} N/mm²</b>`,
+                `Lastfall nur Eigengewicht: E<sub>d,G</sub> = 1,35 · g<sub>k</sub> = <b>${f(ru.EdG)} kN/m</b>. k<sub>mod</sub> richtet sich nach der Last mit der kürzesten Dauer: G + S mit Schnee (kurz) 0,9, nur G (ständig) 0,6. Maßgebend ist der größere Wert E<sub>d</sub> / k<sub>mod</sub>: G + S ${vgl(ru.Ed, HOLZBAU_VB.kmod)}, nur G ${vgl(ru.EdG, HOLZBAU_VB.kmodG)} → <b>${lkM.n}</b>`,
+                `M<sub>Ed</sub> = E<sub>d</sub> · L² / 8 = ${f(lkM.Ed)} · ${f(L)}² / 8 = <b>${f(lkM.MEd)} kNm</b>; V<sub>Ed</sub> = E<sub>d</sub> · L / 2 = <b>${f(lkM.VEd)} kN</b> <span class="vb-m">(${lkM.n})</span>`,
+                `Festigkeit: f<sub>m,d</sub> = k<sub>mod</sub> · f<sub>m,k</sub> / γ<sub>M</sub> = ${f(lkM.kmod, 1)} · ${holz.fmk} / 1,3 = <b>${f(lkM.fmd, 1)} N/mm²</b>`,
                 `Biegung: W<sub>erf</sub> = M<sub>Ed</sub> / f<sub>m,d</sub> = <b>${f(pf.Werf / 1000, 0)} cm³</b> → h<sub>erf</sub> = √(6 · W<sub>erf</sub> / b) = <b>${f(pf.hM / 10, 1)} cm</b>`,
                 `Durchbiegung: w<sub>zul</sub> = L/${P.lim} = ${f(L * 1000 / P.lim, 1)} mm; I<sub>erf</sub> = 5 · q · L³ · ${P.lim} / (384 · E) = <b>${f(pf.Ierf / 1e4, 0)} cm⁴</b> → h<sub>erf</sub> = ∛(12 · I<sub>erf</sub> / b) = <b>${f(pf.hW / 10, 1)} cm</b> <span class="vb-m">(charakteristisch: q = g<sub>k</sub>${P.creep ? ' · 1,8' : ''} + q<sub>k</sub>, E = ${holz.E} N/mm²)</span>`,
-                `Schub: h<sub>erf</sub> = 1,5 · V<sub>Ed</sub> / (b · k<sub>cr</sub> · f<sub>v,d</sub>) = <b>${f(pf.hV / 10, 1)} cm</b> <span class="vb-m">(f<sub>v,d</sub> = ${f(pf.fvd)} N/mm², k<sub>cr</sub> = 0,67)</span>`,
-                u ? `Gewählt <b>${b}/${u.hs} cm</b>: σ<sub>m,d</sub> = M<sub>Ed</sub> / W = ${f(u.sigma, 1)} N/mm² (${Math.round(u.etaM * 100)} %), w = ${f(u.w, 1)} mm ≤ ${f(u.wGrenz, 1)} mm (${Math.round(u.etaW * 100)} %), τ<sub>d</sub> = ${f(u.tau, 2)} N/mm² (${Math.round(u.etaV * 100)} %)`
+                `Schub: h<sub>erf</sub> = 1,5 · V<sub>Ed</sub> / (b · k<sub>cr</sub> · f<sub>v,d</sub>) = <b>${f(pf.hV / 10, 1)} cm</b> <span class="vb-m">(f<sub>v,d</sub> = ${f(lkM.fvd)} N/mm², k<sub>cr</sub> = 0,67)</span>`,
+                u ? `Gewählt <b>${b}/${u.hs} cm</b>: σ<sub>m,d</sub> = M<sub>Ed</sub> / W = ${f(nurG ? u.sigmaG : u.sigma, 1)} N/mm² (${Math.round(u.etaM * 100)} %), w = ${f(u.w, 1)} mm ≤ ${f(u.wGrenz, 1)} mm (${Math.round(u.etaW * 100)} %), τ<sub>d</sub> = ${f(nurG ? u.tauG : u.tau, 2)} N/mm² (${Math.round(u.etaV * 100)} %)`
                     : `Kein Standardquerschnitt mit b = ${b} cm ausreichend.`
             ].map(x => `<li>${x}</li>`).join('');
 
             // Rechenweg Stütze
             const ck = st.knicken, c9 = st.querdruck;
             $('rs').innerHTML = sr ? [
-                `Normalkraft der Innenstütze: N<sub>Ed</sub> = E<sub>d</sub> · L + Eigengewicht = ${f(ru.Ed)} · ${f(L)} + ${f(sr.NEd - ru.Ed * L, 2)} = <b>${f(sr.NEd)} kN</b> <span class="vb-m">(je ein halbes Feld links und rechts)</span>`,
+                `Normalkraft der Innenstütze: N<sub>Ed</sub> = E<sub>d</sub> · L + Eigengewicht = ${f(sr.lk === 'G' ? ru.EdG : ru.Ed)} · ${f(L)} + ${f(sr.eigen, 2)} = <b>${f(sr.NEd)} kN</b> <span class="vb-m">(je ein halbes Feld links und rechts; maßgebend ${sr.lk === 'G' ? 'nur G mit E<sub>d,G</sub> = 1,35 · g<sub>k</sub>, k<sub>mod</sub> = 0,6' : 'G + S, k<sub>mod</sub> = 0,9'})</span>`,
                 `Knicklänge l<sub>k</sub> = β · H = ${P.beta} · ${f(P.H)} = <b>${f(st.skl / 1000)} m</b>`,
                 `Knicken, Querschnitt ${sr.a}/${sr.a}: i = a / √12 = ${f(sr.i / 10, 2)} cm, λ = l<sub>k</sub> / i = <b>${f(sr.lam, 0)}</b>, λ<sub>rel</sub> = ${f(sr.lr)}, k<sub>c</sub> = <b>${f(sr.kc, 3)}</b>`,
-                `Tragfähigkeit N<sub>Rd</sub> = k<sub>c</sub> · f<sub>c,0,d</sub> · A = ${f(sr.kc, 3)} · ${f(st.fcd, 1)} · ${f(sr.A / 100, 0)} cm² = <b>${f(sr.NRd, 1)} kN</b> ≥ N<sub>Ed</sub> = ${f(sr.NEd, 1)} kN → Ausnutzung <b>${Math.round(sr.eta * 100)} %</b>`,
-                `Querdruck in der Pfette über der Stütze (Pfettenstoß): Auflagerkraft je Pfettenende A<sub>Ed</sub> = E<sub>d</sub> · L / 2 = <b>${f(st.AEd, 1)} kN</b>, Fläche b<sub>wirk</sub> · l<sub>ef</sub> = ${f(sr.bw / 10, 0)} · ${f(sr.lef / 10, 1)} cm, σ<sub>c,90,d</sub> = ${f(sr.sigma90, 2)} N/mm² ≤ k<sub>c,90</sub> · f<sub>c,90,d</sub> = ${f(st.kc90 * st.f90d, 2)} N/mm² → <b>${Math.round(sr.eta90 * 100)} %</b>`,
+                `Tragfähigkeit N<sub>Rd</sub> = k<sub>c</sub> · f<sub>c,0,d</sub> · A = ${f(sr.kc, 3)} · ${f(sr.fcd, 1)} · ${f(sr.A / 100, 0)} cm² = <b>${f(sr.NRd, 1)} kN</b> ≥ N<sub>Ed</sub> = ${f(sr.NEd, 1)} kN → Ausnutzung <b>${Math.round(sr.eta * 100)} %</b>`,
+                `Querdruck in der Pfette über der Stütze (Pfettenstoß): Auflagerkraft je Pfettenende A<sub>Ed</sub> = E<sub>d</sub> · L / 2 = <b>${f(st.AEd, 1)} kN</b> <span class="vb-m">(${st.lk90 === 'G' ? 'nur G, k<sub>mod</sub> = 0,6' : 'G + S, k<sub>mod</sub> = 0,9'})</span>, Fläche b<sub>wirk</sub> · l<sub>ef</sub> = ${f(sr.bw / 10, 0)} · ${f(sr.lef / 10, 1)} cm, σ<sub>c,90,d</sub> = ${f(sr.sigma90, 2)} N/mm² ≤ k<sub>c,90</sub> · f<sub>c,90,d</sub> = ${f(st.kc90 * st.f90d, 2)} N/mm² → <b>${Math.round(sr.eta90 * 100)} %</b>`,
                 `Rechnerisch nötig: Knicken ${ck ? ck.a + '/' + ck.a : '> 24/24'}, Querdruck ${c9 ? c9.a + '/' + c9.a : '> 24/24'}${P.kr ? ', konstruktiv ' + Math.max(12, b) + '/' + Math.max(12, b) : ''}. Gewählt <b>${sr.a}/${sr.a} cm</b>, maßgebend: ${st.massgebend}.`,
                 `<span class="vb-m">Wind ist hier nicht berücksichtigt. Aussteifung (Kopfbänder, Andreaskreuz) ist nötig; ${P.beta === 2 ? 'bei Einspannung wird meist die Biegung aus Wind maßgebend.' : 'Pendelstützen brauchen eine Aussteifung in beiden Richtungen.'}</span>`
             ].map(x => `<li>${x}</li>`).join('') : '<li>Kein Stützenquerschnitt bis 24/24 cm ausreichend.</li>';
@@ -563,7 +568,7 @@
                 aufgabe: `${dach}, ${ed}, Dachtiefe T = ${f(P.T, 1)} m, Schneelastzone ${P.zone}, ${f(P.A, 0)} m ü. NN, ${P.holz.lang}`,
                 details: [
                     `Spannweite L = ${f(L, 2)} m, Einzugsbreite e = ${f(P.e, 2)} m, E_d = ${f(u ? u.last.Ed : pf.Ed, 2)} kN/m`,
-                    `Pfette ${b}/${pf.hs || '?'} cm – Ausnutzung ${u ? eta + ' %' : '–'} (maßgebend: ${pf.massgebend})`,
+                    `Pfette ${b}/${pf.hs || '?'} cm – Ausnutzung ${u ? eta + ' %' : '–'} (maßgebend: ${pf.massgebend}${u && u.lk === 'G' && pf.massgebend !== 'Durchbiegung' ? ', Lastfall nur G' : ''})`,
                     `Stütze ${sr ? sr.a + '/' + sr.a + ' cm' : '–'}, H = ${f(P.H, 2)} m, ${BETA[P.beta]} – maßgebend: ${st.massgebend}`,
                     `Anlage: ${P.n} Räder · ${f(P.p, 2)} m = ${f(anlage.G, 2)} m, ${anlage.nF} Felder, ${anlage.posts} Stützen`,
                     `Holz: Pfetten ${f(anlage.vP, 3)} m³, Stützen ${f(anlage.vS, 3)} m³ → ca. ${f(anlage.kosten, 0)} € (Annahme ${f(P.price, 0)} €/m³)`
