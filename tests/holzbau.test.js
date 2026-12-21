@@ -72,6 +72,36 @@ test('Pfette: Lasten und Nachweise für 12/14 von Hand nachgerechnet', () => {
     nah(n.etaV, 0.43775 / (0.9 * 4 / 1.3), 1e-5);
     // erforderliche Höhe aus der Durchbiegung etwa 12,5 cm → nächste Standardhöhe 14 cm
     nah(p.h / 10, 12.5, 0.1);
+    // leichtes Dach: G + S maßgebend (1,877 / 0,9 > 1,35 · 0,4013 / 0,6)
+    assert.equal(n.lk, 'G+S');
+    nah(n.last.EdG, 1.35 * 0.401321, 1e-5);
+});
+
+// Schweres Dach: intensives Gründach 4,0 kN/m², α = 5°, s_k = 0,85, e = 1,50 m, C24, b = 12 cm, L = 3,00 m, L/200
+const GRUEN = { holz: HOLZ_VB.C24, alpha: 5, gE: 4.0, gUK: 0, sk: 0.85, e: 1.5, grenze: 200, kriechen: false };
+
+test('Pfette: bei schwerem Dach ist 1,35 · g_k mit k_mod = 0,6 maßgebend', () => {
+    const p = bemessePfette(3, 12, GRUEN);
+    const n = p.nachweis;
+    nah(p.fmdG, 0.6 * 24 / 1.3, 1e-12);                    // 11,08 N/mm²
+    nah(p.fvdG, 0.6 * 4 / 1.3, 1e-12);
+    assert.equal(n.lk, 'G');
+    assert.equal(p.massgebend, 'Biegung');
+    // g_k = 4,0 / cos 5° · 1,5 + 5 · 0,12 · h;  E_d,G = 1,35 · g_k
+    const gk = 4.0 / Math.cos(5 * Math.PI / 180) * 1.5 + 5 * 0.12 * n.hs / 100;
+    nah(n.last.gk, gk, 1e-9);
+    nah(n.last.EdG, 1.35 * gk, 1e-9);
+    nah(n.last.MEdG, 1.35 * gk * 9 / 8, 1e-9);
+    nah(n.sigmaG, n.last.MEdG * 1e6 / n.W, 1e-9);
+    nah(n.etaM, n.sigmaG / p.fmdG, 1e-12);                 // größer als σ / f_m,d mit k_mod = 0,9
+    assert.ok(n.etaM > n.sigma / p.fmd);
+    nah(n.etaV, n.tauG / p.fvdG, 1e-12);
+    assert.ok(n.etaM <= 1);
+    // gewählt 12/22: mit 12/20 wäre „nur G“ überschritten (vorher wurde 12/20 als ausreichend angezeigt)
+    assert.equal(n.hs, 22);
+    const W20 = 120 * 200 * 200 / 6, gk20 = 4.0 / Math.cos(5 * Math.PI / 180) * 1.5 + 5 * 0.12 * 0.2;
+    assert.ok(1.35 * gk20 * 9 / 8 * 1e6 / W20 / p.fmdG > 1);
+    assert.ok((1.35 * gk20 + 1.5 * 0.8 * 0.85 * 1.5) * 9 / 8 * 1e6 / W20 / p.fmd < 1);
 });
 
 test('Pfette: Kriechen und strengere Grenze vergrößern h; ohne Spannweite keine Last', () => {
@@ -108,6 +138,30 @@ test('Innenstütze: Normalkraft, Knicken und Querdruck in der Pfette von Hand na
     // eingespannt (β = 2): doppelte Knicklänge, größere Schlankheit
     const ein = bemesseStuetzeVertikal(3.5, Ed, 12, { holz: HOLZ_VB.C24, H: 2.4, beta: 2, konstruktiv: false });
     nah(ein.liste[0].lam, 2 * frei.liste[0].lam, 1e-9);
+    // leichtes Dach mit „nur G“: G + S bleibt maßgebend, Ergebnis unverändert
+    const mitG = bemesseStuetzeVertikal(3.5, Ed, 12, { holz: HOLZ_VB.C24, H: 2.4, beta: 1, konstruktiv: true, EdG: 1.35 * 0.401321 });
+    assert.equal(mitG.liste.find(c => c.a === 12).lk, 'G+S');
+    nah(mitG.liste.find(c => c.a === 12).eta, c12.eta, 1e-12);
+    assert.equal(mitG.lk90, 'G+S');
+});
+
+test('Innenstütze: bei schwerem Dach Knicken und Querdruck mit 1,35 · g_k und k_mod = 0,6', () => {
+    const gk = 6.5, qk = 1.0;                                 // kN/m auf der Pfette
+    const Ed = 1.35 * gk + 1.5 * qk, EdG = 1.35 * gk;         // 10,275 / 0,9 = 11,42 < 8,775 / 0,6 = 14,63
+    const st = bemesseStuetzeVertikal(3, Ed, 14, { holz: HOLZ_VB.C24, H: 2.4, beta: 1, konstruktiv: false, EdG });
+    const c = st.liste.find(x => x.a === 14);
+    assert.equal(c.lk, 'G');
+    nah(c.NEd, EdG * 3 + 1.35 * 5 * 0.14 * 0.14 * 2.4, 1e-9);
+    nah(c.fcd, 0.6 * 21 / 1.3, 1e-12);
+    nah(c.NRd, c.kc * c.fcd * 19600 / 1e3, 1e-9);
+    nah(c.eta, c.NEd / c.NRd, 1e-12);
+    assert.equal(st.lk90, 'G');
+    nah(st.AEd, EdG * 3 / 2, 1e-12);
+    nah(st.f90d, 0.6 * 2.5 / 1.3, 1e-12);
+    nah(c.eta90, st.AEd * 1e3 / (140 * 100) / (1.5 * st.f90d), 1e-12);   // l_ef = 70 + 30 mm
+    // ohne „nur G“ wäre die Ausnutzung zu klein
+    const alt = bemesseStuetzeVertikal(3, Ed, 14, { holz: HOLZ_VB.C24, H: 2.4, beta: 1, konstruktiv: false });
+    assert.ok(alt.liste.find(x => x.a === 14).eta < c.eta);
 });
 
 test('Kraftbeiwerte des freistehenden Pultdachs: Tabellenwerte und Zwischenwerte', () => {
@@ -152,13 +206,52 @@ test('Wind: Eingaben, Lasten und Kopfkraft für eine eingespannte Stütze 12/12'
     nah(windMomentKragstuetze(h, P.H, P.H), 0, 1e-12);
     const r = windNachweis(12, P, 'q', 'ein');
     nah(r.EI, 190.08, 1e-9);
-    nah(r.w, 10.97013 / 190.08 * 1000, 0.001);       // 57,7 mm > 16 mm
     nah(r.wGrenz, 16, 1e-12);
     nah(r.lk[0].MEd, 1.5 * kr.M, 1e-9);
     nah(r.lk[0].NEd, 6.277006, 1e-5);                // 1,35 G + 0,75 S + 1,5 W_Druck
     nah(r.lk[2].NEd, -2.890326, 1e-5);               // 1,0 G − 1,5 W_Sog → Zug
     assert.equal(r.lk[2].zug, true);
     assert.equal(r.ok, false);
+});
+
+test('Wind: Dach im Sog (LK 3) mit der waagerechten Dachkraft aus |c_f,Sog|', () => {
+    const P = windSystem(WIND);
+    const Ld = windLasten(12, P);
+    // F_Dach,Sog = (1,4 · sin 10° + 0,04) · 0,5 · A = 5,031 kN (bei Druck 2,254 kN)
+    nah(Ld.FhQSog, (1.4 * Math.sin(10 * Math.PI / 180) + 0.04) * 0.5 * Ld.Ar, 1e-9);
+    nah(Ld.FhQSog, 5.03078, 1e-4);
+    const r = windNachweis(12, P, 'q', 'ein');
+    nah(r.hSog.Ph, 0.503078, 1e-5);
+    // M_k,Sog = M_k,Druck + (F_Sog − F_Druck) · H
+    nah(r.krSog.M, 7.427103 + (0.503078 - 0.2253658) * 2.4, 1e-5);
+    nah(r.lk[2].MEd, 1.5 * r.krSog.M, 1e-9);
+    assert.equal(r.lk[2].h, r.hSog);
+    assert.equal(r.lk[0].h, r.h);
+    // Kopfverschiebung mit dem ungünstigeren Windfall (Sog): (10,970 + 0,2777 · 2,4³ / 3) / EI
+    nah(r.krSog.dEI, 12.24983, 1e-4);
+    nah(r.w, 12.24983 / 190.08 * 1000, 0.001);          // 64,4 mm > 16 mm
+    // längs: nur Reibung, Druck und Sog gleich
+    const l = windNachweis(12, P, 'l', 'ein');
+    nah(l.hSog.Ph, l.h.Ph, 1e-12);
+    // Satteldach: kein waagerechter Anteil aus c_f, auch nicht bei Sog
+    const S = windLasten(12, windSystem(Object.assign({}, WIND, { dach: 'sattel' })));
+    nah(S.FhQSog, S.FhQ, 1e-12);
+});
+
+test('Wind: LK 4 nur Eigengewicht mit k_mod = 0,6', () => {
+    const P = windSystem(WIND);
+    for (const system of ['ein', 'str']) {
+        const r = windNachweis(12, P, 'q', system), g = r.lk[3];
+        nah(g.NEd, 1.35 * r.Ld.G, 1e-12);
+        nah(g.MEd, 0, 1e-12);
+        nah(g.fc, 0.6 * 21 / 1.3, 1e-12);
+        nah(r.lk[0].fc, 0.9 * 21 / 1.3, 1e-12);
+        nah(g.e, g.NEd * 1e3 / 14400 / (r.K.kc * g.fc), 1e-9);
+    }
+    // schweres Dach, kurze Stütze, fast kein Wind: LK 4 wird maßgebend
+    const Pg = windSystem(Object.assign({}, WIND, { eindeckung: 'igruen', windzone: '1', waende: 'offen', alpha: 0, H: 2.0 }));
+    const rg = windNachweis(14, Pg, 'l', 'ein');
+    assert.equal(rg.mg.n, 'LK 4 – nur Eigengewicht');
 });
 
 test('Wind: Strebe mit Schwelle – Kopfkraft, Strebenkraft und Kopfverschiebung', () => {
@@ -170,7 +263,10 @@ test('Wind: Strebe mit Schwelle – Kopfkraft, Strebenkraft und Kopfverschiebung
     nah(r.lk[0].MEd, 1.5 * 7.29735 * 0.4, 1e-5);      // F_d · (H − a)
     nah(r.lk[0].S, 1.5 * 7.29735 * 2.4 / 2.0 / Math.cos(Math.PI / 4), 1e-4);
     nah(r.c, 2.0, 1e-12);
-    nah(r.w, 7.29735 * 0.16 * 2.4 / (3 * 190.08) * 1000, 1e-3);   // 4,91 mm
+    // LK 3: Dachkraft bei Sog, je Stirnseite halb: 7,297 + (5,031 − 2,254) / 2 = 8,686 kN
+    nah(r.hSog.Ph, 8.68591, 1e-4);
+    nah(r.lk[2].Fd, 1.5 * 8.68591, 1e-3);
+    nah(r.w, 8.68591 * 0.16 * 2.4 / (3 * 190.08) * 1000, 1e-3);   // 5,85 mm (Sog ungünstiger)
 });
 
 test('Wind: gewählter Querschnitt erfüllt alle Nachweise, der nächstkleinere nicht', () => {

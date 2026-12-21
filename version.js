@@ -12,8 +12,8 @@
 // Datum im Format JJJJ-MM-TT.
 // ==========================================================================
 const LABOR_VERSION = {
-    version: '5.0',
-    stand: '2026-12-18',
+    version: '5.1',
+    stand: '2026-12-21',
     module: {
         1: { version: '1.13', stand: '2026-12-09' },   // Kräfteaddition & Vektoren
         2: { version: '1.12', stand: '2026-12-09' },   // Hebelgesetz & Drehmoment
@@ -23,8 +23,8 @@ const LABOR_VERSION = {
         6: { version: '1.14', stand: '2026-12-09' },   // Spannungsnachweis, bis Labor 2.2 Modul 5
         7: { version: '1.8',  stand: '2026-12-12' },   // Durchlaufträger (Selbstlernmodul), bis Labor 2.2 Modul 6
         8: { version: '1.3',  stand: '2026-12-13' },   // Prüfungsaufgaben (Aufgabengenerator), neu in Labor 4.0
-        9: { version: '1.0',  stand: '2026-12-18' },   // Pfette und Stützen (Projekt Fahrradunterstand), neu in Labor 5.0
-        10: { version: '1.0', stand: '2026-12-18' }    // Stütze unter Wind (Projekt Fahrradunterstand), neu in Labor 5.0
+        9: { version: '1.1',  stand: '2026-12-21' },   // Pfette und Stützen (Projekt Fahrradunterstand), neu in Labor 5.0
+        10: { version: '1.1', stand: '2026-12-21' }    // Stütze unter Wind (Projekt Fahrradunterstand), neu in Labor 5.0
     }
 };
 

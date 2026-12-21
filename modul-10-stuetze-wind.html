@@ -304,8 +304,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.0"></script>
-    <script src="statik-core.js?v=f4aa0458c6"></script>
+    <script src="version.js?v=5.1"></script>
+    <script src="statik-core.js?v=9d8f957e82"></script>
     <script>
     (function () {
         const $ = id => document.getElementById(id);
@@ -409,12 +409,13 @@
             g.strokeStyle = C.ink; g.lineWidth = Math.max(2, 0.03 * s); g.beginPath();
             g.moveTo(X(-0.12), Y(H + hp + 0.1 - 0.12 * ta)); g.lineTo(X(0.9), Y(H + hp + 0.1 + 0.9 * ta)); g.stroke();
             // Wind
-            const ws = ein ? r.h.ws : [];
+            const mM = r.lk.reduce((x, y) => (y.MEd > x.MEd ? y : x)), hm = mM.h;   // Lastfall mit dem größten Moment (Druck oder Sog)
+            const ws = ein ? hm.ws : [];
             let wmax = 0; for (const w of ws) wmax = Math.max(wmax, w[0]);
             const xa = -a / 2 - (wandZeigen ? 0.04 : 0);
             if (ein) {
                 for (let z = 0.15; z < H; z += 0.22) {
-                    let w = 0; for (const [q, z1, z2] of r.h.ws) if (z >= z1 && z <= z2) w += q;
+                    let w = 0; for (const [q, z1, z2] of hm.ws) if (z >= z1 && z <= z2) w += q;
                     if (w <= 0) continue;
                     const len = Math.max(0.18, 0.7 * w / wmax); pfeilH(g, X(xa - len), X(xa), Y(z));
                 }
@@ -423,9 +424,9 @@
             }
             pfeilH(g, X(-0.85), X(-0.07), Y(H + hp / 2), 2.6);
             g.fillStyle = C.wind; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.font = 'bold ' + schrift;
-            lab(g, `F = ${f(r.h.Ph, 2)} kN`, X(-1.05), Y(H + hp / 2) - 5);
-            if (ein && r.h.ws.length) {
-                const w0 = r.h.ws.reduce((s0, x) => s0 + (x[1] <= H / 2 && x[2] >= H / 2 ? x[0] : 0), 0);
+            lab(g, `F = ${f(hm.Ph, 2)} kN`, X(-1.05), Y(H + hp / 2) - 5);
+            if (ein && hm.ws.length) {
+                const w0 = hm.ws.reduce((s0, x) => s0 + (x[1] <= H / 2 && x[2] >= H / 2 ? x[0] : 0), 0);
                 lab(g, `w = ${f(w0, 2)} kN/m (Mitte)`, X(-1.05), Y(H + hp / 2) - 21);
             }
             // Verformung (überhöht)
@@ -446,7 +447,7 @@
             const xb = xm + 0.1, pts = [];
             for (let i = 0; i <= 60; i++) {
                 const z = z0 + (H - z0) * i / 60;
-                const M = ein ? r.mg.w * windMomentKragstuetze(r.h, H, z) : (z >= r.an ? r.mg.Fd * (H - z) : r.mg.Fd * r.k * (z - z0) / (r.an - z0));
+                const M = ein ? mM.w * windMomentKragstuetze(hm, H, z) : (z >= r.an ? mM.Fd * (H - z) : mM.Fd * r.k * (z - z0) / (r.an - z0));
                 pts.push([z, M]);
             }
             const Mm = Math.max(Math.max.apply(null, pts.map(p => p[1])), 1e-6), ms = 0.85 / Mm;
@@ -459,7 +460,7 @@
             g.fillStyle = C.mut; g.textBaseline = 'top'; g.font = schrift; g.textAlign = 'right';
             g.fillText('Momentenlinie', W - 6, Y(ein ? -0.02 : -0.16) + 4);
             g.fillStyle = C.red; g.font = 'bold ' + schrift;
-            fillTextSub(g, `max. M_{Ed} = ${f(r.mg.MEd, 2)} kNm`, W - 6, Y(ein ? -0.02 : -0.16) + 20);
+            fillTextSub(g, `max. M_{Ed} = ${f(mM.MEd, 2)} kNm`, W - 6, Y(ein ? -0.02 : -0.16) + 20);
             g.font = schrift;
             dimV(g, X(xl) + 18, Y(z0), Y(H), `H = ${f(H, 2)} m`);
             if (!ein) { g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; lab(g, `Strebe ${r.strebe ? r.strebe.s + '/' + r.strebe.s : '?'}`, X(c * 0.55) + 6, Y(r.an * 0.45)); }
@@ -720,7 +721,7 @@
             $('rA').textContent = r ? `${r.a}/${r.a}` : '> ' + last;
             $('rAm').textContent = `cm · ${P.holz.name} · ${P.richtung === 'm' ? 'maßgebend ' : ''}${dir === 'q' ? 'quer' : 'längs'} · rechnerisch ${f(ae, 1)} cm`;
             if (ein) {
-                $('r2k').innerHTML = 'Einspannmoment M<sub>Ed</sub>'; $('r2').textContent = f(rr.mg.MEd, 1);
+                $('r2k').innerHTML = 'Einspannmoment M<sub>Ed</sub>'; $('r2').textContent = f(Math.max.apply(null, rr.lk.map(x => x.MEd)), 1);
                 $('r2m').textContent = `kNm · Kopfverschiebung ${f(rr.w, 1)} mm ≤ ${f(rr.wGrenz, 0)} mm`;
             } else {
                 $('r2k').textContent = 'Strebe s/s'; $('r2').textContent = rr.strebe ? `${rr.strebe.s}/${rr.strebe.s}` : '–';
@@ -741,33 +742,36 @@
             list.push(`Böengeschwindigkeitsdruck: Windzone ${P.windzone}, Binnenland → <b>q<sub>p</sub> = ${f(P.qp)} kN/m²</b>`);
             list.push(`Beiwerte: Dach c<sub>f</sub> = +${f(P.cfDruck)} (Druck) / ${f(P.cfSog)} (Sog), Reibung c<sub>fr</sub> = ${f(P.cfr)}; ${L.mitWand ? `Wand c<sub>p,net</sub> = ${P.phiW < 1 ? '1,3 · 0,7 = ' + f(WIND_VB.cpWand * P.phiW) : '1,3'}; ` : ''}Stütze c<sub>f</sub> = 2,0`);
             list.push(`Anlage: ${f(P.G)} m lang, ${P.nF} Felder à ${f(P.Lf)} m, ${P.nP} Stützen; Dachfläche A = ${f(L.Ar, 1)} m²`);
-            const Fr = dir === 'q' ? L.FhQ : L.FhL;
-            list.push(`Horizontalkraft aus dem Dach: F<sub>Dach</sub> = (${dir === 'q' && L.sh > 0 ? f(P.cfDruck) + ' · sin ' + P.alpha + '° + ' : ''}${f(P.cfr)}) · q<sub>p</sub> · A = <b>${f(Fr, 2)} kN</b> für die ganze Anlage`);
+            const Fr = dir === 'q' ? L.FhQ : L.FhL, mitSog = dir === 'q' && L.sh > 0, g3 = rr.lk[2];
+            list.push(`Horizontalkraft aus dem Dach: F<sub>Dach</sub> = (${mitSog ? f(P.cfDruck) + ' · sin ' + P.alpha + '° + ' : ''}${f(P.cfr)}) · q<sub>p</sub> · A = <b>${f(Fr, 2)} kN</b> für die ganze Anlage` +
+                (mitSog ? `; Dach im Sog (LK 3): F<sub>Dach,Sog</sub> = (${f(Math.abs(P.cfSog))} · sin ${P.alpha}° + ${f(P.cfr)}) · q<sub>p</sub> · A = <b>${f(L.FhQSog, 2)} kN</b> <span class="vb-m">(die Dachkraft steht senkrecht auf der Dachfläche, ihr waagerechter Anteil wächst mit |c<sub>f</sub>|)</span>` : ''));
             if (ein) {
                 list.push(`Last auf eine Stütze (charakteristisch): Kopfkraft F = ${dir === 'q' ? 'F<sub>Dach</sub>' : '(F<sub>Dach</sub> + F<sub>Seitenwand</sub>)'} / ${P.nP} = <b>${f(h.Ph, 3)} kN</b>${dir === 'l' && L.mitSeiten ? ` <span class="vb-m">(F<sub>Seitenwand</sub> = ${f(L.FS, 2)} kN)</span>` : ''}` +
                     h.ws.map(x => `; ${x[3]}: w = <b>${f(x[0], 2)} kN/m</b> von ${f(x[1])} bis ${f(x[2])} m`).join('') +
                     (dir === 'q' && L.mitWand ? ` <span class="vb-m">(w<sub>Wand</sub> = c<sub>p,net</sub> · q<sub>p</sub> · L = ${f(WIND_VB.cpWand * P.phiW)} · ${f(P.qp)} · ${f(P.Lf)})</span>` : ''));
-                list.push(`Einspannmoment M<sub>k</sub> = F · H + Σ w · l · Hebel = <b>${f(rr.kr.M, 2)} kNm</b>, Querkraft V<sub>k</sub> = <b>${f(rr.kr.V, 2)} kN</b>; Bemessung M<sub>Ed</sub> = 1,5 · M<sub>k</sub> = <b>${f(g1.MEd, 2)} kNm</b>`);
+                list.push(`Einspannmoment M<sub>k</sub> = F · H + Σ w · l · Hebel = <b>${f(rr.kr.M, 2)} kNm</b>, Querkraft V<sub>k</sub> = <b>${f(rr.kr.V, 2)} kN</b>; Bemessung M<sub>Ed</sub> = 1,5 · M<sub>k</sub> = <b>${f(g1.MEd, 2)} kNm</b>` +
+                    (mitSog ? `; LK 3 (Sog): F = ${f(L.FhQSog, 2)} / ${P.nP} = ${f(rr.hSog.Ph, 3)} kN, M<sub>k</sub> = ${f(rr.krSog.M, 2)} kNm, M<sub>Ed</sub> = <b>${f(g3.MEd, 2)} kNm</b>` : ''));
                 list.push(`Normalkraft: G<sub>k</sub> = ${f(L.G, 2)} kN, S<sub>k</sub> = ${f(L.S, 2)} kN, W<sub>Druck</sub> = ${f(L.Wd, 2)} kN, W<sub>Sog</sub> = ${f(L.Wu, 2)} kN <span class="vb-m">(Einzugsfläche ${f(L.Av, 2)} m²)</span>`);
                 list.push(`Knicken: l<sub>k</sub> = 2 · H = ${f(K.sk)} m, i = a/√12 = ${f(K.i / 10, 2)} cm, λ = <b>${f(K.lam, 0)}</b>, k<sub>c</sub> = <b>${f(K.kc, 3)}</b>`);
             } else {
                 list.push(`Gesamtkraft in Höhe Dach: F<sub>ges</sub> = F<sub>Dach</sub> + Wand ${f(h.wandF, 2)} + Stützen ${f(h.stuetzen, 2)} = <b>${f(h.gesamt, 2)} kN</b> <span class="vb-m">(Wand und Stützen: Anteil z<sub>m</sub>/H geht ins Dach, der Rest direkt in die Schwelle)</span>`);
-                list.push(`Je ausgesteifte Stütze: F = ${f(h.gesamt, 2)} / ${h.nS} = <b>${f(h.Ph, 2)} kN</b>, Bemessung F<sub>d</sub> = 1,5 · F = <b>${f(g1.Fd, 2)} kN</b>`);
+                list.push(`Je ausgesteifte Stütze: F = ${f(h.gesamt, 2)} / ${h.nS} = <b>${f(h.Ph, 2)} kN</b>, Bemessung F<sub>d</sub> = 1,5 · F = <b>${f(g1.Fd, 2)} kN</b>` +
+                    (mitSog ? `; LK 3 (Sog): F<sub>ges</sub> = ${f(rr.hSog.gesamt, 2)} kN, F = ${f(rr.hSog.Ph, 2)} kN, F<sub>d</sub> = <b>${f(g3.Fd, 2)} kN</b>` : ''));
                 list.push(`Moment am Strebenanschluss: M<sub>Ed</sub> = F<sub>d</sub> · (H − h<sub>S</sub>) = ${f(g1.Fd, 2)} · ${f(rr.k, 2)} = <b>${f(g1.MEd, 2)} kNm</b>`);
                 list.push(`Strebe: Auflagerkraft R = F<sub>d</sub> · H / h<sub>S</sub> = <b>${f(g1.R, 2)} kN</b>, Strebenkraft S = R / cos ${P.phi}° = <b>${f(rr.Smax, 2)} kN</b> (Druck), Länge ${f(rr.ls, 2)} m, Fuß im Abstand c = ${f(rr.c, 2)} m`);
                 list.push(`Knicken Stütze: l<sub>k</sub> ≈ max(h<sub>S</sub>; 2 · (H − h<sub>S</sub>)) = ${f(K.sk)} m, λ = <b>${f(K.lam, 0)}</b>, k<sub>c</sub> = <b>${f(K.kc, 3)}</b>`);
             }
             const gg = rr.mg;
-            list.push(`Interaktion maßgebend (${gg.n}): ${gg.zug ? 'σ<sub>t,d</sub>/f<sub>t,0,d</sub>' : 'σ<sub>c,d</sub>/(k<sub>c</sub> · f<sub>c,0,d</sub>)'} + σ<sub>m,d</sub>/f<sub>m,d</sub> = ${f(Math.abs(gg.sc), 2)}/${gg.zug ? f(gg.ft, 1) : '(' + f(K.kc, 3) + ' · ' + f(gg.fc, 1) + ')'} + ${f(gg.sm, 2)}/${f(gg.fm, 1)} = <b>${f(gg.e, 2)}</b> ${gg.e <= 1 ? '≤ 1' : '> 1'}`);
+            list.push(`Interaktion maßgebend (${gg.n}, k<sub>mod</sub> = ${f(gg.kmod, 1)}): ${gg.zug ? 'σ<sub>t,d</sub>/f<sub>t,0,d</sub>' : 'σ<sub>c,d</sub>/(k<sub>c</sub> · f<sub>c,0,d</sub>)'} + σ<sub>m,d</sub>/f<sub>m,d</sub> = ${f(Math.abs(gg.sc), 2)}/${gg.zug ? f(gg.ft, 1) : '(' + f(K.kc, 3) + ' · ' + f(gg.fc, 1) + ')'} + ${f(gg.sm, 2)}/${f(gg.fm, 1)} = <b>${f(gg.e, 2)}</b> ${gg.e <= 1 ? '≤ 1' : '> 1'}`);
             list.push(ein
-                ? `Kopfverschiebung: w = (F · H³/3 + Σ Wandanteile) / EI = <b>${f(rr.w, 1)} mm</b> ${rr.w <= rr.wGrenz ? '≤' : '>'} H/${P.grenze} = ${f(rr.wGrenz, 1)} mm <span class="vb-m">(EI = ${f(rr.EI, 0)} kNm²)</span>`
-                : `Kopfverschiebung: w = F · (H − h<sub>S</sub>)² · H / (3 EI) = <b>${f(rr.w, 1)} mm</b> ${rr.w <= rr.wGrenz ? '≤' : '>'} H/${P.grenze} = ${f(rr.wGrenz, 1)} mm`);
+                ? `Kopfverschiebung: w = (F · H³/3 + Σ Wandanteile) / EI = <b>${f(rr.w, 1)} mm</b> ${rr.w <= rr.wGrenz ? '≤' : '>'} H/${P.grenze} = ${f(rr.wGrenz, 1)} mm <span class="vb-m">(EI = ${f(rr.EI, 0)} kNm²${mitSog ? '; F aus LK 3, Sog' : ''})</span>`
+                : `Kopfverschiebung: w = F · (H − h<sub>S</sub>)² · H / (3 EI) = <b>${f(rr.w, 1)} mm</b>${mitSog ? ' <span class="vb-m">(mit F aus LK 3, Sog)</span>' : ''} ${rr.w <= rr.wGrenz ? '≤' : '>'} H/${P.grenze} = ${f(rr.wGrenz, 1)} mm`);
             if (!ein && rr.strebe) list.push(`Strebe ${rr.strebe.s}/${rr.strebe.s}: λ = ${f(rr.strebe.lam, 0)}, k<sub>c</sub> = ${f(rr.strebe.kc, 3)}, N<sub>Rd</sub> = <b>${f(rr.strebe.NRd, 1)} kN</b> ≥ S = ${f(rr.Smax, 1)} kN`);
             list.push(`Gewählt <b>${r ? r.a + '/' + r.a : '–'} cm</b>, Richtung ${DN[dir]}.`);
             $('rw').innerHTML = list.map(x => `<li>${x}</li>`).join('');
 
             $('lk').innerHTML = `<thead><tr><th>Lastfall</th><th class="vb-n">N<sub>Ed</sub></th><th class="vb-n">${ein ? 'M<sub>Ed</sub> Fuß' : 'M<sub>Ed</sub> Strebe'}</th><th class="vb-n">Ausnutzung</th></tr></thead><tbody>` +
-                rr.lk.map(x => `<tr class="${x === gg ? 'is-on' : ''}"><td>${x.n}<br><span class="text-xs text-slate-500 font-normal">${x.f}</span></td><td class="vb-n">${f(x.NEd, 1)} kN${x.NEd < 0 ? ' (Zug)' : ''}</td><td class="vb-n">${f(x.MEd, 2)} kNm</td><td class="vb-n">${Math.round(x.e * 100)} %</td></tr>`).join('') + '</tbody>';
+                rr.lk.map(x => `<tr class="${x === gg ? 'is-on' : ''}"><td>${x.n}<br><span class="text-xs text-slate-500 font-normal">${x.f} · k<sub>mod</sub> = ${f(x.kmod, 1)}</span></td><td class="vb-n">${f(x.NEd, 1)} kN${x.NEd < 0 ? ' (Zug)' : ''}</td><td class="vb-n">${f(x.MEd, 2)} kNm</td><td class="vb-n">${Math.round(x.e * 100)} %</td></tr>`).join('') + '</tbody>';
             $('fh').textContent = ein ? 'Kräfte am Stützenfuß (für Stahlfuß und Fundament)' : 'Kräfte an Strebe und Schwelle';
             const Nmax = Math.max.apply(null, rr.lk.map(x => x.NEd)), Nmin = rr.lk[2].NEd;
             const zeilen = ein ? [
@@ -783,7 +787,7 @@
                 ['Abstand Strebenfuß c', f(rr.c, 2) + ' m']
             ];
             $('fp').innerHTML = '<tbody>' + zeilen.map(z => `<tr><td>${z[0]}</td><td class="vb-n">${z[1]}</td></tr>`).join('') + '</tbody>';
-            const Fq = L.FhQ + L.FW + P.nP * L.wP * P.H, Fl = L.FhL + L.FS + P.nP * L.wP * P.H;
+            const Fq = Math.max(L.FhQ, L.FhQSog) + L.FW + P.nP * L.wP * P.H, Fl = L.FhL + L.FS + P.nP * L.wP * P.H;
             $('an2').innerHTML = `<tbody><tr><td>Stützen (${P.reihen} Reihen · ${P.nF + 1})</td><td class="vb-n">${P.nP}</td></tr><tr><td>Windkraft quer, ganze Anlage (charakteristisch)</td><td class="vb-n">${f(Fq, 1)} kN</td></tr><tr><td>Windkraft längs, ganze Anlage (charakteristisch)</td><td class="vb-n">${f(Fl, 1)} kN</td></tr><tr><td>Rechnerisch nötig quer / längs</td><td class="vb-n">${f(AB.q, 1)} / ${f(AB.l, 1)} cm</td></tr></tbody>`;
             $('qs').innerHTML = '<thead><tr><th>a/a</th><th class="vb-n">Tragfähigkeit</th><th class="vb-n">w in mm</th><th class="vb-n">λ</th><th>reicht?</th></tr></thead><tbody>' +
                 P.holz.stuetzen.map(a => {
