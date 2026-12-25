@@ -358,7 +358,7 @@
                         <span class="text-xs">kNm</span><span id="fb_MF" class="text-lg"></span>
                     </div>
                 </div>
-                <p class="text-xs text-slate-500 mt-2">Tipp: Das Stützmoment ist negativ – Minuszeichen nicht vergessen. Rundungstoleranz 2 %.</p>
+                <p class="text-xs text-slate-500 mt-2">Tipp: Das Stützmoment ist negativ – Minuszeichen nicht vergessen. Rundungstoleranz 2 %, mindestens 0,05.</p>
                 <button id="btnPruefen" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Prüfen</button>
                 <div id="uebungErgebnis" class="hidden mt-4 text-sm p-3 rounded-lg"></div>
 
@@ -419,8 +419,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="statik-core.js?v=6870f20f87"></script>
     <script>
         const AUFLAGER = ['A', 'B', 'C', 'D', 'E'];
         const FARBE = {
@@ -1063,8 +1063,8 @@
             const details = [];
             const rechenweg = [];
             pruefungen.forEach(([inputId, fbId, name, exakt, einheit, beiwert, basis]) => {
-                const v = parseFloat(document.getElementById(inputId).value);
-                const ok = !isNaN(v) && Math.abs(v - exakt) <= Math.max(0.02 * Math.abs(exakt), 0.05);
+                const roh = document.getElementById(inputId).value, v = parseFloat(roh);
+                const ok = pruefeWert(roh, exakt);   // 2 %, mindestens 0,05
                 document.getElementById(fbId).textContent = ok ? '✅' : '❌';
                 if (ok) richtig++;
                 details.push(`${name}: eingegeben ${isNaN(v) ? '—' : fmt(v) + ' ' + einheit} / richtig ${fmt(exakt, 2)} ${einheit} ${ok ? '✅' : '❌'}`);

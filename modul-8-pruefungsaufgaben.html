@@ -42,6 +42,12 @@
         .pa-teil[aria-pressed="true"] .pa-teil-titel { color: var(--mod-800); }
         .pa-loesung { border-left: 4px solid var(--mod-500); }
         .pa-figur canvas { background: #ffffff; }
+        /* Gleiche Aufgabe für die ganze Klasse: QR-Code groß genug für den Beamer */
+        .pa-klasse { display: grid; grid-template-columns: minmax(0, 15rem) 1fr; gap: 1.25rem; align-items: center; }
+        .pa-klasse-qr svg { width: 100%; height: auto; display: block; border: 1px solid #e2e8f0; border-radius: 0.5rem; }
+        .pa-klasse-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 2.25rem; font-weight: 800; letter-spacing: 0.12em; color: var(--mod-800); }
+        .pa-klasse-link { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; word-break: break-all; }
+        @media (max-width: 640px) { .pa-klasse { grid-template-columns: 1fr; } .pa-klasse-qr { max-width: 14rem; margin: 0 auto; } }
         /* Grundriss und Schnitt: auf dem Handy mindestens 600 px breit (waagerecht verschiebbar), sonst sind Wände und Maße zu klein */
         .pa-plan canvas { min-width: 600px; }
         .pa-plan:fullscreen canvas { min-width: 0; }
@@ -136,10 +142,28 @@
                         <label for="codeEingabe" class="sr-only">Aufgabencode eingeben</label>
                         <input id="codeEingabe" type="text" maxlength="9" placeholder="Code eingeben, z. B. 3WW-U6V" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-48 border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-mono uppercase">
                         <button id="btnCode" type="button" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors">Laden</button>
+                        <button id="btnKlasse" type="button" aria-expanded="false" aria-controls="klassePanel" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors">📱 Für die Klasse</button>
                     </div>
                 </div>
             </div>
             <p id="codeHinweis" class="text-xs text-slate-500 mt-2" role="status" aria-live="polite">Mit demselben Code rechnen alle dieselbe Aufgabe – zum Beispiel im Plenum.</p>
+            <div id="klassePanel" class="hidden mt-4 border border-slate-200 rounded-xl p-4 bg-white">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <h3 class="font-bold text-slate-800">Gleiche Aufgabe für die ganze Klasse</h3>
+                    <button id="btnKlasseZu" type="button" class="text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors" aria-label="Fenster für die Klasse schließen">✕</button>
+                </div>
+                <div class="pa-klasse">
+                    <div id="klasseQr" class="pa-klasse-qr"></div>
+                    <div>
+                        <p class="text-sm text-slate-600">QR-Code scannen oder den Code eintippen:</p>
+                        <p id="klasseCode" class="pa-klasse-code">–</p>
+                        <p class="text-sm text-slate-600 mt-2">Link:</p>
+                        <p id="klasseLink" class="pa-klasse-link text-slate-700"></p>
+                        <button id="btnLinkKopieren" type="button" class="mt-2 text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition-colors">Link kopieren</button>
+                        <p id="klasseHinweis" class="text-xs text-slate-500 mt-3" role="status" aria-live="polite"></p>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- ================= AUFGABE ================= -->
@@ -195,8 +219,9 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="qrcode.js?v=8c0002f6c2"></script>
+    <script src="statik-core.js?v=6870f20f87"></script>
     <script>
         // ================= Einstellungen und Zustand =================
         const TEIL_NAMEN = {
@@ -725,6 +750,7 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
         function zeigeAufgabe() {
             const a = aufgabe;
             document.getElementById('codeAnzeige').textContent = a.code;
+            klasseAnzeigen();
             angabenZeigen(a);
             document.getElementById('tabellenInhalt').innerHTML = tabellenHilfe();
 
@@ -1854,6 +1880,53 @@ const FREIMACHEN = () => zeile(`Freimachen: Die Auflager werden durch die Auflag
             return true;
         }
         document.getElementById('btnCode').addEventListener('click', () => ladeCode(document.getElementById('codeEingabe').value));
+
+        // Gleiche Aufgabe für die ganze Klasse: Link und QR-Code mit dem Aufgabencode (ohne Internet erzeugt, qrcode.js)
+        function qrSvg(text) {
+            const q = qrcode(0, 'M');   // Version automatisch, Fehlerkorrektur M (15 %)
+            q.addData(text);
+            q.make();
+            const n = q.getModuleCount(), rand = 4, g = n + 2 * rand;
+            let d = '';
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + rand},${r + rand}h1v1h-1z`;
+            }
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g} ${g}" shape-rendering="crispEdges" role="img" aria-label="QR-Code zur Aufgabe"><rect width="${g}" height="${g}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
+        }
+        function klasseAnzeigen() {
+            const panel = document.getElementById('klassePanel');
+            if (panel.classList.contains('hidden') || !aufgabe) return;
+            const link = klassenLink(aufgabe.code, window.location);   // statik-core.js
+            if (!link) return;
+            document.getElementById('klasseCode').textContent = aufgabe.code;
+            document.getElementById('klasseLink').textContent = link.url;
+            const qr = document.getElementById('klasseQr');
+            try { qr.innerHTML = qrSvg(link.url); } catch (e) { qr.textContent = 'QR-Code konnte nicht erzeugt werden – bitte den Link oder den Code verwenden.'; }
+            document.getElementById('klasseHinweis').textContent = link.online
+                ? 'Alle öffnen dieselbe Aufgabe. Die Eingaben bleiben auf dem eigenen Gerät.'
+                : 'Diese Seite läuft offline. Der QR-Code führt zur Fassung im Internet (GitHub Pages). Wer offline arbeitet, tippt den Code oben unter „Code eingeben“ ein.';
+        }
+        function klasseUmschalten(an) {
+            document.getElementById('klassePanel').classList.toggle('hidden', !an);
+            document.getElementById('btnKlasse').setAttribute('aria-expanded', an ? 'true' : 'false');
+            klasseAnzeigen();
+        }
+        document.getElementById('btnKlasse').addEventListener('click', () =>
+            klasseUmschalten(document.getElementById('klassePanel').classList.contains('hidden')));
+        document.getElementById('btnKlasseZu').addEventListener('click', () => klasseUmschalten(false));
+        document.getElementById('btnLinkKopieren').addEventListener('click', () => {
+            const text = document.getElementById('klasseLink').textContent;
+            const hinweis = document.getElementById('klasseHinweis');
+            const fertig = () => { hinweis.textContent = 'Link kopiert.'; };
+            const vonHand = () => {   // ältere Browser und file://: Text markieren, Kopieren von Hand
+                const r = document.createRange();
+                r.selectNodeContents(document.getElementById('klasseLink'));
+                const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+                hinweis.textContent = 'Link markiert – mit Strg + C (bzw. lange tippen) kopieren.';
+            };
+            if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(fertig, vonHand);
+            else vonHand();
+        });
         document.getElementById('codeEingabe').addEventListener('keydown', e => { if (e.key === 'Enter') ladeCode(e.target.value); });
 
         // Lernfortschritt (optional, nur auf diesem Gerät): Einstellungen, aktuelle Aufgabe mit Eingaben, Protokoll

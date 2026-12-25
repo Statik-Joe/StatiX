@@ -18,7 +18,7 @@ Interaktive Statik- und Mechanik-Lernmodule für die Fachoberschule (FOS 12, Hes
 
 ## Projekt Fahrradunterstand
 
-Modul 9 und 10 sind Werkzeuge für die Vorplanung im Projektunterricht: Die Schülerinnen und Schüler schätzen damit grob ab, welche Holzquerschnitte für Pfetten und Stützen eines Fahrradunterstands nötig sind, und vergleichen Varianten (Spannweite, Dachform, Eindeckung, Holzart, Aussteifung). Die Ergebnisse sind auf übliche Querschnitte gerundet und ersetzen keine Tragwerksplanung. Die Kennwerte stehen mit Quellen in `statik-core.js` (`HOLZ_VB`, `HOLZBAU_VB`, `SCHNEELASTZONEN`, `WINDZONEN_QP`, `WIND_DACH_CF`, `WIND_VB`); vereinfachte oder noch zu prüfende Annahmen nennt jede Seite im Abschnitt „Annahmen“.
+Modul 9 und 10 sind Werkzeuge für die Vorplanung im Projektunterricht: Die Schülerinnen und Schüler schätzen damit grob ab, welche Holzquerschnitte für Pfetten und Stützen eines Fahrradunterstands nötig sind, und vergleichen Varianten (Spannweite, Dachform, Eindeckung, Holzart, Aussteifung). Die Ergebnisse sind auf übliche Querschnitte gerundet und ersetzen keine Tragwerksplanung. Die Kennwerte stehen mit Quellen in `statik-core.js` (`HOLZ_VB`, `HOLZBAU_VB`, `SCHNEELASTZONEN`, `WINDZONEN_QP`, `WIND_DACH_CF`, `WAND_CPNET`, `WIND_VB`); vereinfachte oder noch zu prüfende Annahmen nennt jede Seite im Abschnitt „Annahmen“.
 
 ## Unterricht
 
@@ -73,13 +73,14 @@ Die Tests prüfen den gemeinsamen Statik-Rechenkern gegen bekannte Tabellenwerte
    - `tailwind.min.css`
    - `labor.css` und `labor.js`
    - `statik-core.js`
+   - `qrcode.js` (QR-Code in Modul 8)
    - `version.js`
 3. Den Ausgabeordner als ZIP komprimieren. `node_modules`, Git-Dateien, `src`, `tests`, `tools` und Build-Konfigurationen werden für den Unterricht nicht benötigt.
 4. Das ZIP testweise entpacken und `index.html` sowie jedes Modul öffnen. Prüfen, dass alle Seiten und Styles geladen werden und die gewünschten Browser lokale Fortschritte speichern können.
 
 Optional können die Weiterleitungsseiten `modul-3-statik-einfeldtraeger.html`, `modul-4-diagramme-zuordnen.html`, `modul-5-spannungsnachweis.html` und `modul-6-durchlauftraeger.html` mitkopiert werden. Sie leiten alte Lesezeichen aus Labor 2.x auf die neuen Modulnummern weiter.
 
-Alle oben aufgeführten Laufzeitdateien müssen im selben Verzeichnis liegen. Nach Änderungen an `labor.css`, `labor.js`, `statik-core.js` oder `tailwind.min.css` `npm run cache` ausführen, damit Browser keine veralteten Dateien aus dem Cache laden. Bei Änderungen an Tailwind-Klassen `npm run build:css` ausführen und `tailwind.min.css` mit ins Paket aufnehmen.
+Alle oben aufgeführten Laufzeitdateien müssen im selben Verzeichnis liegen. Nach Änderungen an `labor.css`, `labor.js`, `statik-core.js`, `tailwind.min.css` oder `qrcode.js` `npm run cache` ausführen, damit Browser keine veralteten Dateien aus dem Cache laden. Bei Änderungen an Tailwind-Klassen `npm run build:css` ausführen und `tailwind.min.css` mit ins Paket aufnehmen.
 
 ## Roadmap
 
@@ -98,6 +99,8 @@ Bei einer Aktualisierung:
 Schema: kleine Verbesserungen und Fehlerbehebungen erhöhen die Unterversion (1.8 → 1.9), große Umbauten oder neue Teilbereiche die Hauptversion (1.9 → 2.0).
 
 ## Gemeinsame Bausteine
+
+Aufbau, Formeln je Modul, Vorzeichen, Build, Tests, bekannte Grenzen und Regeln für Änderungen stehen in der technischen Dokumentation `TECHNIK.md`.
 
 - `labor.css` und `labor.js` – Modulfarben, Präsentationsmodus, Vollbild für Zeichnungen, mitwachsende Zeichenflächen, Touch-Bedienung, Zahlenformatierung, Farben und Schraffuren der Schichten im Deckenschnitt (`schichtFlaeche`, Modul 3 und 8), Protokoll-Export (mit eigenen Überschriften, z. B. als Projektprotokoll in Modul 9 und 10), lokales Speichern des Lernfortschritts, tiefgestellte Indizes im Canvas mit hellem Umriss (`fillTextSub`) und das Layout der Projektwerkzeuge (`vb-…`, auf dem Handy mit mitlaufender Ergebnisleiste)
 - `statik-core.js` – gemeinsamer Rechenkern: Kräfteaddition für Modul 1, Hebelgesetz und Übungsaufgaben für Modul 2, Einfeldträger mit Feld- und Stützmomenten für Modul 4 und 5, Querschnittswerte, Biegespannung, Eurocode-Kennwerte (`WERKSTOFFE_EC`, `KMOD`, `bemessungsfestigkeit`), Nachweis mit gerundeten Werten und Übungsmomente (`spannungsnachweis`, `uebungsmomentSpannung`) für Modul 6, Durchlaufträger für Modul 7 (Durchlaufträger über die Dreimomentengleichung, Übungsaufgaben, Feldmoment bei V = 0 und Rechenweg mit Zahlen `rechenwegEinfeldtraeger` für Modul 4), Lastannahme für Modul 3 (Baustoff-, Nutzlast- und Trennwandtabellen, `berechneDeckenlast`), Prüfungsaufgaben für Modul 8 (Zufall aus einem Startwert, Aufgabencode mit Prüfzeichen, wirksame Stützweite `wirksameStuetzweite`, Tragsituation aus Grundriss und Schnitt `erzeugeTragsituation`, `erzeugePruefungsaufgabe`), Holzbau-Vorbemessung für Modul 9 (Schneelast `schneelastBoden`, Knickbeiwert `knickbeiwertHolz`, `bemessePfette`, `bemesseStuetzeVertikal`) und Modul 10 (Windlasten `windSystem`, `windLasten`, `windHorizontal`, Nachweis `windNachweis`, `windWahl`) sowie getestete Validierungs-, Quiz- und Übergabehelfer
@@ -123,5 +126,5 @@ Schema: kleine Verbesserungen und Fehlerbehebungen erhöhen die Unterversion (1.
 - Wirksame Stützweite in Modul 8: l_eff = l_n + t₁/2 + t₂/2 (die Auflagerkraft wirkt in der Mitte der Auflagertiefe t; nach DIN EN 1992-1-1, 5.3.2.2, gilt a = min(h/2; t/2), in den Aufgaben „Nur wirksame Stützweite“ ist immer t ≤ h; aus Grundriss und Schnitt zählt die ganze Wanddicke, auch bei t > h – Absprache vom 12.12.2026). Umschaltbar auf die vereinfachte Regel l_eff = 1,05 · l_n, die in manchen Musterlösungen steht. Kragarm (Balkon): l_K = ü + t/2 ab Wandmitte, ü = Überstand ab Außenkante Wand (vgl. DIN EN 1992-1-1, 5.3.2.2: Kragarm l_eff = l_n + a). Lasten liegen voll auf Feld und Kragarm (keine feldweise ungünstige Anordnung); der Balkon hat vereinfacht dasselbe g_k wie die Decke
 - In Modul 2 werden Massen in kg eingegeben und die Gewichtskraft mit `F = m · g` berechnet
 - In Modul 6 werden Querschnittsmaße in cm, Querschnittswerte in cm³ und cm⁴ und Spannungen in N/mm² angegeben, wie in den Bautabellen
-- In jeder Übung mit Selbstkontrolle steht die Rundungstoleranz direkt über dem Prüfen-Knopf (Modul 1 und 2: 3 %, Modul 3, 4, 6, 7 und 8: 2 %)
+- In jeder Übung mit Selbstkontrolle steht die Rundungstoleranz direkt über dem Prüfen-Knopf (Modul 1: 3 %, mindestens 1,5 kN bzw. 1,5°; Modul 2: 3 %, mindestens 0,15 m; Modul 3, 4, 6, 7 und 8: 2 %, mindestens 0,05 – alle über `pruefeWert()`)
 - Hinweistexte nutzen deutsche Anführungszeichen („…“) und den Halbgeviertstrich (–)

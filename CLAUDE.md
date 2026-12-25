@@ -1,6 +1,6 @@
 # CLAUDE.md – Hinweise für die Arbeit an diesem Repository
 
-Virtuelles Bautechnik-Labor: interaktive Statik-Lernmodule für die FOS 12 (Hessen). Statische HTML-, CSS- und JavaScript-Dateien, laufen offline ohne Server. Überblick und Modulliste: `README.md`, geplante Erweiterungen: `ROADMAP.md`.
+Virtuelles Bautechnik-Labor: interaktive Statik-Lernmodule für die FOS 12 (Hessen). Statische HTML-, CSS- und JavaScript-Dateien, laufen offline ohne Server. Überblick und Modulliste: `README.md`, technische Dokumentation (Aufbau, Formeln, Tests, Grenzen): `TECHNIK.md`, geplante Erweiterungen: `ROADMAP.md`.
 
 Modulnummern ab Labor 3.0: 1 Kräfteaddition, 2 Hebelgesetz, 3 Lastannahme, 4 Schnittgrößen (Einfeldträger), 5 Diagramme zuordnen, 6 Spannungsnachweis, 7 Durchlaufträger, 8 Prüfungsaufgaben (ab Labor 4.0), 9 Pfette und Stützen und 10 Stütze unter Wind (Projektwerkzeuge „Fahrradunterstand“ zur Vorbemessung von Holzquerschnitten, ab Labor 5.0). Die alten Dateinamen (z. B. `modul-3-statik-einfeldtraeger.html`) leiten nur noch auf die neuen Seiten weiter – nicht löschen und nicht für neue Arbeit verwenden.
 
@@ -32,6 +32,6 @@ Modulnummern ab Labor 3.0: 1 Kräfteaddition, 2 Hebelgesetz, 3 Lastannahme, 4 Sc
 ## Build, Cache und Tests
 
 - `tailwind.min.css` nie von Hand bearbeiten: nach neuen Tailwind-Klassen `npm ci` (falls nötig) und `npm run build:css`.
-- Nach Änderungen an `labor.js`, `labor.css`, `statik-core.js` oder `tailwind.min.css`: `npm run cache` (setzt `?v=` auf eine Prüfsumme, `npm test` prüft das). `version.js?v=` = Gesamtversion. Die Schüler nutzen die App am Handy über GitHub Pages – ein vergessener Cache-Schutz führt dort zu „Script error“ und leeren Zeichnungen.
+- Nach Änderungen an `labor.js`, `labor.css`, `statik-core.js`, `tailwind.min.css` oder `qrcode.js`: `npm run cache` (setzt `?v=` auf eine Prüfsumme, `npm test` prüft das). `version.js?v=` = Gesamtversion. Die Schüler nutzen die App am Handy über GitHub Pages – ein vergessener Cache-Schutz führt dort zu „Script error“ und leeren Zeichnungen.
 - Kein `?.` und kein `??` in Skripten (ältere Handy-Browser lehnen sonst das ganze Skript ab; `npm test` prüft das).
 - Vor jedem Push: `npm test` muss grün sein. Zusätzlich die geänderten Seiten im Browser (Playwright, Chromium ist vorinstalliert) laden und auf JavaScript-Fehler prüfen, bei Zeichnungen Screenshots ansehen.

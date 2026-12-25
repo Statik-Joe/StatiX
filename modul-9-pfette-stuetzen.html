@@ -275,7 +275,7 @@
                 </div>
 
                 <section class="text-xs text-slate-500 border-t border-slate-200 pt-4 space-y-2">
-                    <p><strong>Annahmen:</strong> Pfette als Einfeldträger. k<sub>mod</sub> = 0,9 (Nutzungsklasse 2, Schnee kurz), γ<sub>M</sub> = 1,3, γ<sub>G</sub> = 1,35, γ<sub>Q</sub> = 1,5, Formbeiwert μ<sub>1</sub> = 0,8 (α ≤ 30°), Holzwichte 5 kN/m³ (auf der sicheren Seite), k<sub>cr</sub> = 0,67 (Empfehlung DIN EN 1995-1-1; der deutsche NA nennt 2,0/f<sub>v,k</sub> für Vollholz und 2,5/f<sub>v,k</sub> für BSH – bitte prüfen). Kennwerte C24 nach DIN EN 338, GL24h nach DIN EN 14080. Querdruck: f<sub>c,90,k</sub> = 2,5 N/mm², k<sub>c,90</sub> = 1,5 (KVH) bzw. 1,75 (BSH), Pfettenstoß in Stützenmitte, wirksame Länge a/2 + 30 mm. Schnee nach DIN EN 1991-1-3/NA aus Zone und Geländehöhe; die Zone für den Schulstandort bitte in der Schneelastzonenkarte (Tabellenbuch) prüfen.</p>
+                    <p><strong>Annahmen:</strong> Pfette als Einfeldträger. Zwei Kombinationen: 1,35 G + 1,5 S mit k<sub>mod</sub> = 0,9 (Nutzungsklasse 2, Schnee kurz) und 1,35 G allein mit k<sub>mod</sub> = 0,6 (ständig), maßgebend ist der größere Wert E<sub>d</sub> / k<sub>mod</sub> (DIN EN 1995-1-1, 3.1.3). γ<sub>M</sub> = 1,3, γ<sub>G</sub> = 1,35, γ<sub>Q</sub> = 1,5, Formbeiwert μ<sub>1</sub> = 0,8 (α ≤ 30°), Holzwichte 5 kN/m³ (auf der sicheren Seite), k<sub>cr</sub> nach DIN EN 1995-1-1/NA: 2,0/f<sub>v,k</sub> für Vollholz (C24: 0,50) und 2,5/f<sub>v,k</sub> für BSH (GL24h: 0,71) – bitte im Tabellenbuch bestätigen. Kennwerte C24 nach DIN EN 338, GL24h nach DIN EN 14080. Querdruck: f<sub>c,90,k</sub> = 2,5 N/mm², k<sub>c,90</sub> = 1,5 (KVH) bzw. 1,75 (BSH), Pfettenstoß in Stützenmitte, wirksame Länge a/2 + 30 mm. Schnee nach DIN EN 1991-1-3/NA aus Zone und Geländehöhe; die Zone für den Schulstandort bitte in der Schneelastzonenkarte (Tabellenbuch) prüfen.</p>
                     <p><strong>Nicht erfasst:</strong> Wind (Sog auf dem offenen Dach, Horizontallasten – siehe Modul 10), Schneeverwehungen und Anhäufungen, Anschlüsse und Verbindungsmittel, Nutzlasten bei begehbarem Gründach, Kippen (Pfette über die Sparren gehalten). Ein offener Unterstand muss gegen Wind ausgesteift und gegen Abheben verankert werden.</p>
                     <p>Didaktische Vorbemessung für den Unterricht, keine geprüfte Statik.</p>
                 </section>
@@ -284,8 +284,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="statik-core.js?v=6870f20f87"></script>
     <script>
     (function () {
         const $ = id => document.getElementById(id);
@@ -500,7 +500,7 @@
                 `Festigkeit: f<sub>m,d</sub> = k<sub>mod</sub> · f<sub>m,k</sub> / γ<sub>M</sub> = ${f(lkM.kmod, 1)} · ${holz.fmk} / 1,3 = <b>${f(lkM.fmd, 1)} N/mm²</b>`,
                 `Biegung: W<sub>erf</sub> = M<sub>Ed</sub> / f<sub>m,d</sub> = <b>${f(pf.Werf / 1000, 0)} cm³</b> → h<sub>erf</sub> = √(6 · W<sub>erf</sub> / b) = <b>${f(pf.hM / 10, 1)} cm</b>`,
                 `Durchbiegung: w<sub>zul</sub> = L/${P.lim} = ${f(L * 1000 / P.lim, 1)} mm; I<sub>erf</sub> = 5 · q · L³ · ${P.lim} / (384 · E) = <b>${f(pf.Ierf / 1e4, 0)} cm⁴</b> → h<sub>erf</sub> = ∛(12 · I<sub>erf</sub> / b) = <b>${f(pf.hW / 10, 1)} cm</b> <span class="vb-m">(charakteristisch: q = g<sub>k</sub>${P.creep ? ' · 1,8' : ''} + q<sub>k</sub>, E = ${holz.E} N/mm²)</span>`,
-                `Schub: h<sub>erf</sub> = 1,5 · V<sub>Ed</sub> / (b · k<sub>cr</sub> · f<sub>v,d</sub>) = <b>${f(pf.hV / 10, 1)} cm</b> <span class="vb-m">(f<sub>v,d</sub> = ${f(lkM.fvd)} N/mm², k<sub>cr</sub> = 0,67)</span>`,
+                `Schub: h<sub>erf</sub> = 1,5 · V<sub>Ed</sub> / (b · k<sub>cr</sub> · f<sub>v,d</sub>) = <b>${f(pf.hV / 10, 1)} cm</b> <span class="vb-m">(f<sub>v,d</sub> = ${f(lkM.fvd)} N/mm², k<sub>cr</sub> = ${holz.id === 'C24' ? '2,0' : '2,5'} / f<sub>v,k</sub> = ${f(holz.kcr, 2)})</span>`,
                 u ? `Gewählt <b>${b}/${u.hs} cm</b>: σ<sub>m,d</sub> = M<sub>Ed</sub> / W = ${f(nurG ? u.sigmaG : u.sigma, 1)} N/mm² (${Math.round(u.etaM * 100)} %), w = ${f(u.w, 1)} mm ≤ ${f(u.wGrenz, 1)} mm (${Math.round(u.etaW * 100)} %), τ<sub>d</sub> = ${f(nurG ? u.tauG : u.tau, 2)} N/mm² (${Math.round(u.etaV * 100)} %)`
                     : `Kein Standardquerschnitt mit b = ${b} cm ausreichend.`
             ].map(x => `<li>${x}</li>`).join('');

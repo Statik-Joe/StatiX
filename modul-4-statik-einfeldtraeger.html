@@ -285,8 +285,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="statik-core.js?v=6870f20f87"></script>
     <script>
         const canvas = document.getElementById('statikCanvas');
         const ctx = canvas.getContext('2d');
@@ -1097,8 +1097,7 @@
             // Ergebnisse global ablegen (für PNG-Export mit Werte-Tabelle)
             maxM_global = maxM;
             // Übergabe an Modul 6: |M|max als URL-Parameter (auf 2 Nachkommastellen gerundet)
-            document.getElementById('btnToModul6').href =
-                'modul-6-spannungsnachweis.html?M=' + momentParameterwert(Math.abs(maxM)) + (bez().ed ? '&Ed=1' : '');
+            document.getElementById('btnToModul6').href = linkModul6AusModul4(maxM, bez().ed);
             maxX0_global = maxX0;
             maxQ_global = maxQ;
             totalLoad_global = totalLoad;
@@ -2004,11 +2003,9 @@
         // g (Eigengewicht) wird zu q₁, q (Nutzlast) zu q₂, beide über die ganze Stützweite L.
         // Ungültige oder fehlende Werte werden ignoriert, dann bleibt alles wie gewohnt.
         function uebernimmLastenAusModul3() {
-            const p = new URLSearchParams(window.location.search);
-            if (!p.has('g') && !p.has('q')) return false;
-            const zahl = name => (p.has(name) ? Number(p.get(name)) : NaN);
-            const g = zahl('g'), q = p.has('q') ? zahl('q') : 0, L = zahl('L');
-            if (!istImWertebereich(g, 0, 1000) || !istImWertebereich(q, 0, 1000) || !istImWertebereich(L, 1, 30)) return false;
+            const u = leseLastenAusModul3(window.location.search);   // statik-core.js
+            if (!u) return false;
+            const { g, q, L } = u;
 
             resetBeamInputs();
             const setze = (id, wert) => { document.getElementById(id).value = wert; };
@@ -2019,12 +2016,12 @@
             if (q > 0) udls.push({ q, start: 0, end: L });
             renderLasten(mitFarben({ udls, points: [] }));
             document.getElementById('presetSelect').value = 'custom';
-            const bem = p.get('bem') === '1';
+            const bem = u.bem;
             schalte('bemessung_ed', bem);
             updateBeamInputVisibility();
 
             // Herkunft der Werte zeigen: charakteristisch (g_k, q_k) → Bemessungswert (g_d, q_d)
-            const gk = zahl('gk'), qk = zahl('qk');
+            const gk = u.gk, qk = u.qk;
             const herkunft = (wk, faktor) => (Number.isFinite(wk) ? ` (= ${faktor} · ${fmt(wk, 3)} kN/m)` : '');
             const hinweis = document.getElementById('lastUebernahme');
             hinweis.innerHTML = bem

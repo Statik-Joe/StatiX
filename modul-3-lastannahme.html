@@ -342,7 +342,7 @@
                         <span class="text-xs">kN/m</span><span id="fb_qs" class="text-lg"></span>
                     </div>
                 </div>
-                <p class="text-xs text-slate-500 mt-2">Rundungstoleranz 2 %, mindestens 0,02. Dicken in Metern einsetzen!</p>
+                <p class="text-xs text-slate-500 mt-2">Rundungstoleranz 2 %, mindestens 0,05. Dicken in Metern einsetzen!</p>
                 <button id="btnPruefen" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Prüfen</button>
                 <div id="uebungErgebnis" class="hidden mt-4 text-sm p-3 rounded-lg"></div>
 
@@ -357,8 +357,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="statik-core.js?v=6870f20f87"></script>
     <script>
         const baustoff = id => LAST_BAUSTOFFE.find(b => b.id === id) || LAST_BAUSTOFFE[LAST_BAUSTOFFE.length - 1];
         const nutzung = kat => NUTZLASTEN.find(n => n.kat === kat) || NUTZLASTEN[1];
@@ -1001,11 +1001,8 @@
             if (gruen && decke.schichten.some(s => s.id.startsWith('substrat'))) hinweise.push('Substrat und Drainage sind wassergesättigt angesetzt – so verlangen es die FLL-Dachbegrünungsrichtlinien für die Statik.');
             document.getElementById('r_hinweis').innerHTML = hinweise.join('<br>');
 
-            // Übergabe an Modul 4: Bemessungswerte g_d und q_d, dazu g_k und q_k zur Anzeige der Herkunft
-            const runde = x => Math.round(x * 1000) / 1000;
-            document.getElementById('btnZuModul4').href =
-                `modul-4-statik-einfeldtraeger.html?g=${runde(r.gdStrecke)}&q=${runde(r.qdStrecke)}&L=${runde(decke.L)}` +
-                `&gk=${runde(r.gStrecke)}&qk=${runde(r.qStrecke)}&bem=1`;
+            // Übergabe an Modul 4: Bemessungswerte g_d und q_d, dazu g_k und q_k zur Anzeige der Herkunft (statik-core.js)
+            document.getElementById('btnZuModul4').href = linkModul4AusModul3(r, decke.L);
         }
 
         const zahl = id => parseFloat(document.getElementById(id).value);
@@ -1126,8 +1123,8 @@
             let richtig = 0;
             const details = [];
             pruefungen.forEach(([inputId, fbId, name, exakt, einheit]) => {
-                const v = parseFloat(document.getElementById(inputId).value);
-                const ok = !isNaN(v) && Math.abs(v - exakt) <= Math.max(0.02 * Math.abs(exakt), 0.02);
+                const roh = document.getElementById(inputId).value, v = parseFloat(roh);
+                const ok = pruefeWert(roh, exakt);
                 document.getElementById(fbId).textContent = ok ? '✅' : '❌';
                 if (ok) richtig++;
                 details.push(`${name}: eingegeben ${isNaN(v) ? '—' : fmt(v) + ' ' + einheit} / richtig ${fmt(exakt, 2)} ${einheit} ${ok ? '✅' : '❌'}`);

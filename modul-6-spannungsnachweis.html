@@ -293,7 +293,7 @@
                                 <span id="fb_nachweis" class="text-lg"></span>
                             </div>
                         </div>
-                        <p class="text-xs text-slate-500">Rundungstoleranz 2 %.</p>
+                        <p class="text-xs text-slate-500">Rundungstoleranz 2 %, mindestens 0,05.</p>
                         <button id="btnCheck5" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                             Prüfen
                         </button>
@@ -313,8 +313,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="statik-core.js?v=6870f20f87"></script>
     <script>
         const canvas = document.getElementById('qsCanvas');
         const ctx = canvas.getContext('2d');
@@ -823,9 +823,8 @@
             let correctCount = 0;
             const detailLines = [];
             numChecks.forEach(([inputId, fbId, real, label, unit, digits]) => {
-                const val = parseFloat(document.getElementById(inputId).value);
-                const tolerance = Math.max(Math.abs(real) * 0.02, 0.05); // 2 % Rundungstoleranz
-                const ok = !isNaN(val) && Math.abs(val - real) <= tolerance;
+                const roh = document.getElementById(inputId).value, val = parseFloat(roh);
+                const ok = pruefeWert(roh, real);   // 2 %, mindestens 0,05
                 document.getElementById(fbId).innerText = ok ? '✅' : '❌';
                 if (ok) correctCount++;
                 detailLines.push(`${label}: eingegeben ${isNaN(val) ? '—' : fmt(val) + ' ' + unit} / richtig ${fmt(real, digits)} ${unit} ${ok ? '✅' : '❌'}`);
@@ -882,9 +881,9 @@
         // Übergabe aus Modul 4 erst NACH dem Wiederherstellen des gespeicherten Stands anwenden.
         // Sonst überschreibt bei aktivem „Fortschritt speichern“ der alte gespeicherte Regler das
         // übergebene Moment, während der Hinweis noch den übergebenen Wert nennt.
-        const params = new URLSearchParams(window.location.search);
-        const mParam = momentParameterwert(params.get('M'));
-        const mIstEd = params.get('Ed') === '1';
+        const uebergabe = leseMomentAusModul4(window.location.search);   // statik-core.js
+        const mParam = uebergabe.M;
+        const mIstEd = uebergabe.ed;
         if (mParam !== null) setMoment(mParam);
 
         // Hinweis zum übernommenen Moment – passt es zum gewählten Verfahren?

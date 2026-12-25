@@ -49,7 +49,13 @@ const {
     erzeugeTragsituation,
     TRAGSYSTEME,
     CODE_STARTWERTE,
-    winkelAusKomponenten
+    winkelAusKomponenten,
+    linkModul4AusModul3,
+    leseLastenAusModul3,
+    linkModul6AusModul4,
+    leseMomentAusModul4,
+    klassenLink,
+    PAGES_ADRESSE
 } = require('../statik-core.js');
 
 const nah = (ist, soll, tol = 0.02) =>
@@ -122,6 +128,57 @@ test('Gleichgewicht: A + B = Gesamtlast bei gemischter Belastung (Preset „Prü
     nah(Math.abs(extremwerte(t, -2, 12).maxM), 74.14);
     // |Q|max direkt rechts von A: A − q₁ · 2 m = 46,17 − 10 = 36,17 kN (darf nicht vom Raster abhängen)
     nah(Math.abs(extremwerte(t, -2, 12).maxQ), 36.17, 0.005);
+});
+
+// ---------- Sonderfälle Einfeldträger (Handrechnung) ----------
+test('Teilstreckenlast links: q = 10 kN/m auf 3 m von 6 m → A = 22,5, B = 7,5 kN, x₀ = A/q = 2,25 m, M_F = A²/(2q) = 25,31 kNm', () => {
+    const t = berechneTraeger({ L: 6, pointLoads: [], udls: [{ q: 10, start: 0, end: 3 }] });
+    nah(t.A, 30 * 4.5 / 6, 1e-9);                  // ΣM um B: A · 6 = 30 · 4,5
+    nah(t.B, 7.5, 1e-9);
+    const f = feldmomentBeiVNull(t, 6);
+    nah(f.x0, 2.25, 1e-6);
+    nah(f.M, 22.5 * 22.5 / 20, 1e-6);
+    // rechts der Last ist V konstant = −B, M fällt linear auf 0
+    nah(t.schnitt(4.5).Q, -7.5, 1e-9);
+    nah(t.schnitt(4.5).M, 7.5 * 1.5, 1e-9);
+});
+
+test('Teilstreckenlast in der Mitte: q = 8 kN/m von 2 bis 5 m, L = 7 m → A = B = 12 kN, M_F = 12 · 3,5 − 8 · 1,5²/2 = 33 kNm', () => {
+    const t = berechneTraeger({ L: 7, pointLoads: [], udls: [{ q: 8, start: 2, end: 5 }] });
+    nah(t.A, 12, 1e-9);
+    nah(t.B, 12, 1e-9);
+    const f = feldmomentBeiVNull(t, 7);
+    nah(f.x0, 3.5, 1e-6);
+    nah(f.M, 33, 1e-6);
+});
+
+test('Einzellast genau über Auflager A: A = F, B = 0, im Feld V = 0 und M = 0', () => {
+    const t = berechneTraeger({ L: 5, pointLoads: [{ F: 10, x: 0 }], udls: [] });
+    nah(t.A, 10, 1e-9);
+    nah(t.B, 0, 1e-9);
+    nah(t.schnitt(2.5).Q, 0, 1e-9);
+    nah(t.schnitt(2.5).M, 0, 1e-9);
+    assert.equal(feldmomentBeiVNull(t, 5), null);  // kein Feldmoment
+});
+
+test('Zwei gleiche Lasten symmetrisch (a = 1,5 m, L = 6 m): A = B = F, zwischen den Lasten V = 0 und M = F · a', () => {
+    const F = 12, a = 1.5, L = 6;
+    const t = berechneTraeger({ L, pointLoads: [{ F, x: a }, { F, x: L - a }], udls: [] });
+    nah(t.A, F, 1e-9);
+    nah(t.B, F, 1e-9);
+    for (const x of [a + 0.01, L / 2, L - a - 0.01]) {
+        nah(t.schnitt(x).Q, 0, 1e-9);
+        nah(t.schnitt(x).M, F * a, 1e-9);
+    }
+    nah(extremwerte(t, 0, L).maxM, F * a, 1e-6);
+});
+
+test('Gleichlast und Einzellast in Feldmitte überlagert: M = q · L²/8 + F · L/4 (L = 5, q = 4, F = 10 → 25 kNm)', () => {
+    const t = berechneTraeger({ L: 5, pointLoads: [{ F: 10, x: 2.5 }], udls: [{ q: 4, start: 0, end: 5 }] });
+    nah(t.A, 15, 1e-9);
+    const f = feldmomentBeiVNull(t, 5);
+    nah(f.x0, 2.5, 1e-6);                          // V springt unter der Last über null
+    nah(f.M, 4 * 25 / 8 + 10 * 5 / 4, 1e-6);
 });
 
 test('Streckenlast ohne Länge (Ende ≤ Anfang) wird ignoriert', () => {
@@ -496,6 +553,61 @@ test('Prüfung 2026 B: A_Ed,V = B_Ed,V = 22,168 kN, M_Ed,F = 20,45 kNm bei x₀ 
     nah(f.M, 20.450, 0.001);
 });
 
+// ---------- Übergaben Modul 3 → 4 → 6 (Kette der Abschlussprüfung 2026 B) ----------
+// Decke aus Modul 3 → Bemessungswerte nach Modul 4 → M_Ed nach Modul 6. Jede Übergabe wird über die
+// Adresse (Link) gemacht; geprüft wird, dass dieselben Zahlen ankommen und richtig gekennzeichnet sind.
+test('Übergabe Modul 3 → 4 → 6: Prüfung 2026 B, g_d = 7,965, q_d = 4,05 kN/m, l = 3,69 m → M_Ed = 20,45 kNm', () => {
+    const k = id => LAST_BAUSTOFFE.find(b => b.id === id);
+    const last = berechneDeckenlast({
+        schichten: [
+            { name: 'Fertigparkett', d: 0.020, gamma: k('parkett').gamma },
+            { name: 'Zementestrich', d: 0.045, gamma: k('zementestrich').gamma },
+            { name: 'XPS', d: 0.050, gamma: k('xps').gamma },
+            { name: 'Stahlbeton', d: 0.180, gamma: k('stahlbeton').gamma },
+            { name: 'Kalkgipsputz', d: 0.015, gamma: k('kalkgipsputz').gamma }
+        ],
+        nutzlast: 1.5, trennwand: 1.2
+    });
+    // Modul 3 → 4
+    const link4 = linkModul4AusModul3(last, 3.69);
+    assert.equal(link4, 'modul-4-statik-einfeldtraeger.html?g=7.965&q=4.05&L=3.69&gk=5.9&qk=2.7&bem=1');
+    const u = leseLastenAusModul3(link4.slice(link4.indexOf('?')));
+    assert.deepEqual(u, { g: 7.965, q: 4.05, L: 3.69, gk: 5.9, qk: 2.7, bem: true });
+    // Modul 4 rechnet mit q₁ = g_d und q₂ = q_d über die ganze Stützweite
+    const t = berechneTraeger({ L: u.L, pointLoads: [], udls: [{ q: u.g, start: 0, end: u.L }, { q: u.q, start: 0, end: u.L }] });
+    nah(t.A, 22.168, 0.001);
+    const { maxM } = extremwerte(t, 0, u.L, 0.01);
+    nah(maxM, 20.450, 0.001);
+    // Modul 4 → 6: |M|max auf 2 Nachkommastellen, Kennzeichen Ed = 1 nur bei Bemessungswerten
+    const link6 = linkModul6AusModul4(maxM, u.bem);
+    assert.equal(link6, 'modul-6-spannungsnachweis.html?M=20.45&Ed=1');
+    assert.deepEqual(leseMomentAusModul4(link6.slice(link6.indexOf('?'))), { M: 20.45, ed: true });
+    // charakteristische Lasten → ohne Ed; negatives Moment (Kragarm) wird als Betrag übergeben
+    assert.equal(linkModul6AusModul4(-46.875, false), 'modul-6-spannungsnachweis.html?M=46.88');
+    assert.deepEqual(leseMomentAusModul4('?M=46.88'), { M: 46.88, ed: false });
+    // Modul 6 mit dem übergebenen Moment: C24 10/20 cm, KLED mittel → σ_Ed = 20,45 / 666,67 cm³ = 30,68 N/mm² > 14,77 N/mm²
+    const sigma = biegespannung(20.45, querschnittswerte('rechteck', { b: 10, h: 20 }).W);
+    nah(sigma, 30.675, 1e-9);
+    assert.ok(sigma > bemessungsfestigkeit(werkstoff('c24'), kmod('mittel')));
+});
+
+test('Übergabe Modul 3 → 4: ungültige oder fehlende Werte werden verworfen (Modul 4 bleibt unverändert)', () => {
+    assert.equal(leseLastenAusModul3(''), null);                       // ohne Übergabe
+    assert.equal(leseLastenAusModul3('?L=5'), null);                   // ohne Lasten
+    assert.equal(leseLastenAusModul3('?g=5&q=2'), null);               // L fehlt
+    assert.equal(leseLastenAusModul3('?g=5&q=2&L=0.5'), null);         // L < 1 m
+    assert.equal(leseLastenAusModul3('?g=-1&q=2&L=4'), null);          // negative Last
+    assert.equal(leseLastenAusModul3('?g=abc&L=4'), null);
+    // nur g: q = 0; ohne bem = charakteristisch; gk/qk fehlen → NaN (keine Herkunftsangabe)
+    const u = leseLastenAusModul3('?g=5&L=4');
+    assert.equal(u.q, 0);
+    assert.equal(u.bem, false);
+    assert.ok(Number.isNaN(u.gk));
+    // Modul 6 ohne oder mit falschem Moment
+    assert.deepEqual(leseMomentAusModul4(''), { M: null, ed: false });
+    assert.deepEqual(leseMomentAusModul4('?M=-3&Ed=1'), { M: null, ed: true });
+});
+
 // Vorschlag A, Aufgabe 2.3: Kragarm links 2,08 m, Feld 6,25 m, E_d = 9,151 kN/m
 test('Prüfung 2026 A: Kragarm links – A_Ed,V = 50,798 kN, B_Ed,V = 25,430 kN, Feldmoment bei V = 0', () => {
     const q = 9.151;
@@ -522,6 +634,15 @@ test('Eingaben prüfen: 2 % Toleranz, mindestens 0,05, Dezimalkomma erlaubt', ()
     assert.ok(pruefeWert(0.04, 0));
     assert.ok(!pruefeWert('', 1));
     assert.ok(!pruefeWert('abc', 1));
+    // leere Eingabe ist nie richtig, auch wenn das Ergebnis 0 ist (Number('') wäre 0)
+    assert.ok(!pruefeWert('', 0));
+    assert.ok(!pruefeWert('   ', 0));
+    assert.ok(!pruefeWert(null, 0));
+    assert.ok(pruefeWert(' 2,5 ', 2.5));
+    // Ausnahmen: Modul 1 (3 %, mindestens 1,5) und Modul 2 (3 %, mindestens 0,15 m)
+    assert.ok(pruefeWert('41,4', 40, 0.03, 1.5) && !pruefeWert('41,6', 40, 0.03, 1.5));   // 1,5 > 3 % von 40 = 1,2
+    assert.ok(pruefeWert('100', 103, 0.03, 1.5) && !pruefeWert('99,8', 103, 0.03, 1.5));  // 3 % von 103 = 3,09
+    assert.ok(pruefeWert('2,15', 2.0, 0.03, 0.15) && !pruefeWert('2,2', 2.0, 0.03, 0.15));
 });
 
 test('Aufgabengenerator: 400 Aufgaben aller Arten sind lösbar und im Gleichgewicht', () => {
@@ -716,6 +837,51 @@ test('Kennwerte Eurocode: C24 / GL24h f_m,k = 24, γ_M = 1,3; S235 f_y = 235, S3
     assert.deepEqual(KMOD.map(k => k.kmod), [0.6, 0.7, 0.8, 0.9, 1.1]);
 });
 
+// ---------- weitere Referenzfälle Modul 1, 2 und 6 (Handrechnung) ----------
+test('Kräfteaddition Sonderfälle: rechtwinklig 30 kN / 0° + 40 kN / 90° → 50 kN / 53,13°; gleiche Richtung addiert; Gegenkräfte heben sich auf', () => {
+    const r = addiereKraefte(30, 0, 40, 90);
+    nah(r.fr, 50, 1e-9);                                   // Pythagoras 3-4-5
+    nah(r.ang, Math.atan(40 / 30) * 180 / Math.PI, 1e-9);  // 53,13°
+    const g = addiereKraefte(20, 45, 30, 45);
+    nah(g.fr, 50, 1e-9);
+    nah(g.ang, 45, 1e-9);
+    nah(addiereKraefte(25, 10, 25, 190).fr, 0, 1e-9);
+    // III. Quadrant: 10 kN / 180° + 10 kN / 270° → 14,14 kN / 225°
+    const q3 = addiereKraefte(10, 180, 10, 270);
+    nah(q3.fr, 10 * Math.SQRT2, 1e-9);
+    nah(q3.ang, 225, 1e-9);
+});
+
+test('Hebelgesetz: 40 kg · 1,5 m = 30 kg · 2,0 m ist im Gleichgewicht (M = 0,5886 kNm); F = m · g mit g = 9,81 m/s²', () => {
+    assert.equal(hebelVergleich(40, 1.5, 30, 2.0), 0);
+    assert.equal(hebelVergleich(40, 1.5, 30, 2.1), 1);   // Seite 2 überwiegt
+    const h = hebelMomente(40, 1.5, 30, 2.0);
+    nah(h.F1, 40 * 9.81 / 1000, 1e-12);                  // 0,3924 kN
+    nah(h.M1, 0.5886, 1e-12);
+    nah(h.M2, h.M1, 1e-12);
+});
+
+test('Spannungsnachweis zulässige Spannungen: Holz 10/20 cm, M = 5 kNm → σ = 7,50 N/mm² ≤ 10 N/mm² (75 %); Stahl-I 15/30, M = 30 kNm → 41,72 ≤ 140 N/mm²', () => {
+    const holz = spannungsnachweis(biegespannung(5, querschnittswerte('rechteck', { b: 10, h: 20 }).W), 10);
+    assert.equal(holz.sigma, 7.5);
+    assert.ok(holz.erfuellt);
+    nah(holz.ausnutzung, 75, 1e-9);
+    const W = querschnittswerte('i', { b: 15, h: 30, s: 1.0, t: 1.5 }).W;   // 719,1 cm³
+    const stahl = spannungsnachweis(biegespannung(30, W), 140);
+    assert.equal(stahl.sigma, 41.72);
+    assert.ok(stahl.erfuellt);
+});
+
+test('Bemessungsfestigkeit weitere Fälle: C24 ständig 0,6 · 24 / 1,3 = 11,08; GL24h kurz 0,9 · 24 / 1,3 = 16,62; S355 → 355 N/mm²', () => {
+    nah(bemessungsfestigkeit(werkstoff('c24'), kmod('staendig')), 11.077, 0.001);
+    nah(bemessungsfestigkeit(werkstoff('gl24h'), kmod('kurz')), 16.615, 0.001);
+    nah(bemessungsfestigkeit(werkstoff('s355'), kmod('kurz')), 355, 1e-12);   // k_mod wirkt nur bei Holz
+    // gleicher Balken, gleiches M_Ed: mit k_mod 0,6 (nur Eigengewicht) nicht erfüllt, mit 0,8 erfüllt
+    const sigma = biegespannung(8, querschnittswerte('rechteck', { b: 10, h: 20 }).W);   // 12,00 N/mm²
+    assert.ok(!spannungsnachweis(sigma, bemessungsfestigkeit(werkstoff('c24'), kmod('staendig'))).erfuellt);
+    assert.ok(spannungsnachweis(sigma, bemessungsfestigkeit(werkstoff('c24'), kmod('mittel'))).erfuellt);
+});
+
 test('Bemessungsfestigkeit: C24, KLED mittel → f_m,d = 0,8 · 24 / 1,3 = 14,77 N/mm²; S235 → f_y,d = 235 N/mm²', () => {
     nah(bemessungsfestigkeit(werkstoff('c24'), kmod('mittel')), 14.77, 0.005);
     nah(bemessungsfestigkeit(werkstoff('c24'), kmod('staendig')), 11.08, 0.005);   // 0,6 · 24 / 1,3
@@ -887,6 +1053,34 @@ test('Aufgabencode: alle Einstellungen und Startwerte kommen unverändert zurüc
     assert.equal(PRUEFUNG_TEILE.length, 7);
     assert.equal(PRUEFUNG_TEILE[6], 'grundriss');
     assert.equal(CODE_STARTWERTE, Math.floor(Math.pow(32, 5) / 42));
+});
+
+test('Gleiche Aufgabe für die Klasse: Link mit ?code=…, online auf dieselbe Seite, offline zu GitHub Pages; QR-Code entsteht ohne Internet', () => {
+    const code = aufgabencode({ teil: 'komplett', deckenart: 'holz', regel: 'auflager', seed: 4711 });
+    const klein = code.toLowerCase().replace('-', ' ');
+    // offline (file://): Fassung auf GitHub Pages
+    const off = klassenLink(klein, { protocol: 'file:', origin: 'null', pathname: '/home/x/modul-8-pruefungsaufgaben.html' });
+    assert.equal(off.url, PAGES_ADRESSE + 'modul-8-pruefungsaufgaben.html?code=' + code);
+    assert.equal(off.online, false);
+    assert.equal(klassenLink(code).online, false);                         // ohne Ortsangabe wie offline
+    // online: genau diese Seite (auch localhost oder ein Schulserver)
+    const on = klassenLink(code, { protocol: 'http:', origin: 'http://localhost:8000', pathname: '/modul-8-pruefungsaufgaben.html' });
+    assert.equal(on.url, 'http://localhost:8000/modul-8-pruefungsaufgaben.html?code=' + code);
+    assert.equal(on.online, true);
+    // der Link führt zur selben Aufgabe zurück
+    assert.deepEqual(leseAufgabencode(new URL(off.url).searchParams.get('code')), leseAufgabencode(code));
+    assert.equal(klassenLink('ABC-DEF'), null);                             // falsches Prüfzeichen
+    // QR-Code (qrcode.js): Version 5 (37 × 37 Module) reicht für die Adresse, Suchmuster in den Ecken
+    const qrcode = require('../qrcode.js');
+    const q = qrcode(0, 'M');
+    q.addData(off.url);
+    q.make();
+    assert.ok(q.getModuleCount() >= 21 && q.getModuleCount() <= 41);
+    const n = q.getModuleCount();
+    for (const [r, c] of [[0, 0], [0, n - 7], [n - 7, 0]]) {                // äußerer Ring der drei Suchmuster dunkel
+        for (let i = 0; i < 7; i++) assert.ok(q.isDark(r, c + i) && q.isDark(r + 6, c + i) && q.isDark(r + i, c) && q.isDark(r + i, c + 6));
+        assert.ok(!q.isDark(r + 1, c + 1) && q.isDark(r + 3, c + 3));
+    }
 });
 
 test('Wirksame Stützweite: l_eff = l_n + t₁/2 + t₂/2 bzw. 1,05 · l_n', () => {
