@@ -62,15 +62,15 @@ Reihenfolge nach Absprache vom 09.12.2026: Prüfungsrelevantes zuerst.
 - [x] **k_mod je Lastkombination** – bisher nur 1,35 G + 1,5 S mit k_mod = 0,9. Jetzt zusätzlich „nur Eigengewicht“ 1,35 G mit k_mod = 0,6 (ständig, DIN EN 1995-1-1, 3.1.3(2)): Pfette (Biegung, Schub), Innenstütze (Knicken, Querdruck) und in Modul 10 als LK 4. Bei schwerem Dach (Gründach) maßgebend; Beispiel intensives Gründach, C24 12 cm, L = 3,00 m: vorher 12/20 als ausreichend angezeigt, nötig 12/22. Rechenweg zeigt den Vergleich E_d / k_mod – Modul 9 Version 1.1, Modul 10 Version 1.1 / Labor 5.1
 - [x] **Modul 10, LK 3 (Dach im Sog)** – die waagerechte Dachkraft quer wurde mit c_f,Druck gerechnet; jetzt mit |c_f,Sog| · sin α (Pult- und Flachdach). Beispiel Pultdach 20°, offen: 4,3 statt richtig 6,7 kN für die ganze Anlage. Kopfverschiebung mit dem ungünstigeren Windfall – Modul 10 Version 1.1 / Labor 5.1
 - [ ] **Weitere Kombinationen mit Sog** – z. B. 1,35 G + 0,75 S + 1,5 W_Sog (Druck mit großem Moment); nach Abschätzung meist nicht maßgebend, weil σ_m überwiegt – bei Bedarf ergänzen
-- [ ] **Rückwand c_p,net = 1,3** – eine Rückwand am offenen Unterstand wirkt eher wie eine freistehende Wand (DIN EN 1991-1-4, 7.4.1, Tabelle 7.9: c_p,net je nach Bereich und l/h etwa 1,2 bis 3,4); 1,3 liegt an freien Enden auf der unsicheren Seite
-- [ ] **Satteldach** – Wd und Wu mit den c_f-Werten des Pultdachs (Tabelle 7.6); für das Satteldach gilt Tabelle 7.7
+- [x] **Rückwand wie freistehende Wand** – statt c_p,net = 1,3 jetzt DIN EN 1991-1-4, 7.4.1, Tabelle 7.9: Bereiche A bis D ab dem freien Ende, je nach l/h bzw. mit Seitenwänden als Ecken, jede Stütze für den ungünstigsten Streifen; Lattung wie φ = 0,8 (statt × 0,7). Im Referenzfall (14 m, h = 2,40 m) Wandlast je Stütze 3,15 statt 2,28 kN/m – *Tabellenwerte bitte im Tabellenbuch gegenprüfen* – Modul 10 Version 1.2 / Labor 5.2
+- [x] **Satteldach** – c_f nach Tabelle 7.7 statt wie Pultdach (unter 5° wie bei 5°) – *Werte bitte gegenprüfen* – Modul 10 Version 1.2 / Labor 5.2
 
 ### Projekt Fahrradunterstand (Modul 9 und 10): im Tabellenbuch prüfen
 
-- [ ] **Rissbeiwert k_cr beim Schubnachweis** – gerechnet mit 0,67 (Empfehlung DIN EN 1995-1-1, 6.1.7); der deutsche NA nennt k_cr = 2,0 / f_v,k für Vollholz (C24: 0,5) und 2,5 / f_v,k für BSH (0,71)
+- [x] **Rissbeiwert k_cr beim Schubnachweis** – jetzt nach DIN EN 1995-1-1/NA: 2,0 / f_v,k für Vollholz (C24: 0,50) und 2,5 / f_v,k für BSH (GL24h: 0,71), statt 0,67 (Absprache 25.12.2026; *Wert im Tabellenbuch bestätigen*) – Modul 9 Version 1.2 / Labor 5.2
 - [ ] **Zugfestigkeit f_t,0,k von C24** – 14 N/mm² (DIN EN 338 ältere Fassung) oder 14,5 N/mm² (Fassung 2016); wirkt nur beim abhebenden Wind in Modul 10
 - [ ] **Wichte des Holzes** – Eigengewicht der Pfetten mit 5,0 kN/m³ auf der sicheren Seite, Modul 3 nutzt 4,2 kN/m³ (C24) bzw. 3,7 kN/m³ (GL24h)
-- [ ] **Vereinfachte Windbeiwerte** – Wand c_p,net = 1,3, Stütze c_f = 2,0, Lattung mit Lücken · 0,7, Versperrung „mit Wand“ als φ = 1; Satteldach ohne waagerechten Anteil aus c_f
+- [ ] **Vereinfachte Windbeiwerte** – Stütze c_f = 2,0, Lattung mit Lücken wie φ = 0,8, Versperrung „mit Wand“ als φ = 1; Satteldach ohne waagerechten Anteil aus c_f; Werte der Tabellen 7.7 (Satteldach) und 7.9 (Wände) gegenprüfen
 - [ ] **Schnee- und Windzone des Schulstandorts** als Voreinstellung (zurzeit Schneelastzone 2, 300 m ü. NN, Windzone 1)
 - [ ] **Eigengewichte der Eindeckungen** – Richtwerte (Trapezblech 0,10, Doppelstegplatten 0,05, Gründach extensiv 1,50, intensiv 4,00 kN/m²) mit Herstellerangaben vergleichen
 

@@ -18,7 +18,7 @@ Interaktive Statik- und Mechanik-Lernmodule für die Fachoberschule (FOS 12, Hes
 
 ## Projekt Fahrradunterstand
 
-Modul 9 und 10 sind Werkzeuge für die Vorplanung im Projektunterricht: Die Schülerinnen und Schüler schätzen damit grob ab, welche Holzquerschnitte für Pfetten und Stützen eines Fahrradunterstands nötig sind, und vergleichen Varianten (Spannweite, Dachform, Eindeckung, Holzart, Aussteifung). Die Ergebnisse sind auf übliche Querschnitte gerundet und ersetzen keine Tragwerksplanung. Die Kennwerte stehen mit Quellen in `statik-core.js` (`HOLZ_VB`, `HOLZBAU_VB`, `SCHNEELASTZONEN`, `WINDZONEN_QP`, `WIND_DACH_CF`, `WIND_VB`); vereinfachte oder noch zu prüfende Annahmen nennt jede Seite im Abschnitt „Annahmen“.
+Modul 9 und 10 sind Werkzeuge für die Vorplanung im Projektunterricht: Die Schülerinnen und Schüler schätzen damit grob ab, welche Holzquerschnitte für Pfetten und Stützen eines Fahrradunterstands nötig sind, und vergleichen Varianten (Spannweite, Dachform, Eindeckung, Holzart, Aussteifung). Die Ergebnisse sind auf übliche Querschnitte gerundet und ersetzen keine Tragwerksplanung. Die Kennwerte stehen mit Quellen in `statik-core.js` (`HOLZ_VB`, `HOLZBAU_VB`, `SCHNEELASTZONEN`, `WINDZONEN_QP`, `WIND_DACH_CF`, `WAND_CPNET`, `WIND_VB`); vereinfachte oder noch zu prüfende Annahmen nennt jede Seite im Abschnitt „Annahmen“.
 
 ## Unterricht
 

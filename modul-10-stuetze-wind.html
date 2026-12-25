@@ -294,8 +294,8 @@
                 </div>
 
                 <section class="text-xs text-slate-500 border-t border-slate-200 pt-4 space-y-2">
-                    <p><strong>Annahmen Wind:</strong> Böengeschwindigkeitsdruck q<sub>p</sub> vereinfacht für das Binnenland bis 10 m Höhe (DIN EN 1991-1-4/NA, Tabelle NA.B.3). Dach als freistehendes Dach: Kraftbeiwert c<sub>f</sub> je nach Neigung nach DIN EN 1991-1-4, Tabelle 7.6 (Druck +0,2 bis +1,2; Sog −0,5 bis −1,8 offen bzw. bis −1,4 mit Rückwand, vereinfacht wie „ganz versperrt“), Reibung c<sub>fr</sub> = 0,01 bis 0,04 (Tabelle 7.10). Wand netto c<sub>p,net</sub> = 1,3 (Druck und Sog zusammen, vereinfacht), Lattung × 0,7 (Annahme). Stütze c<sub>f</sub> = 2,0 (scharfkantiger Quadratquerschnitt, vereinfacht). Satteldach vereinfacht wie Pultdach. Windzone für den Schulstandort im Tabellenbuch bzw. in der Windzonenkarte prüfen.</p>
-                    <p><strong>Annahmen Statik:</strong> k<sub>mod</sub> = 0,9, γ<sub>M</sub> = 1,3, Kombinationen 1,35 G + 1,5 W + 0,75 S, 1,35 G + 1,5 S + 0,9 W und 1,0 G + 1,5 W (Sog), ψ<sub>0</sub> nach DIN EN 1990/NA. Kennwerte C24 nach DIN EN 338, GL24h nach DIN EN 14080. Eingespannt: Knicklänge 2 H, Rückwandlast direkt auf die Stütze, Dachlast auf alle Stützen verteilt. Strebe: Strebe als starre Stütze, Wand- und Stützenlast zur Hälfte über das Dach, zur Hälfte in die Schwelle; Knicklänge vereinfacht max(h<sub>S</sub>; 2 · (H − h<sub>S</sub>)). Interaktion Druck bzw. Zug + Biegung nach DIN EN 1995-1-1 (6.23 bzw. 6.17), Kopfverschiebung mit charakteristischen Windlasten.</p>
+                    <p><strong>Annahmen Wind:</strong> Böengeschwindigkeitsdruck q<sub>p</sub> vereinfacht für das Binnenland bis 10 m Höhe (DIN EN 1991-1-4/NA, Tabelle NA.B.3). Dach als freistehendes Dach: Kraftbeiwert c<sub>f</sub> je nach Neigung nach DIN EN 1991-1-4, Tabelle 7.6 (Druck +0,2 bis +1,2; Sog −0,5 bis −1,8 offen bzw. bis −1,4 mit Rückwand, vereinfacht wie „ganz versperrt“), Reibung c<sub>fr</sub> = 0,01 bis 0,04 (Tabelle 7.10). Satteldach nach Tabelle 7.7 (unter 5° wie bei 5°), ohne waagerechten Anteil aus c<sub>f</sub>. Wände wie freistehende Wände: c<sub>p,net</sub> (Luv und Lee zusammen) nach Tabelle 7.9 in den Bereichen A bis D ab dem freien Ende, je nach Länge l/h bzw. mit Seitenwänden als Ecken; jede Stütze wird für den ungünstigsten Streifen bemessen; Lattung mit Lücken wie φ = 0,8 (Annahme). Werte der Tabellen 7.7 und 7.9 bitte im Tabellenbuch gegenprüfen. Stütze c<sub>f</sub> = 2,0 (scharfkantiger Quadratquerschnitt, vereinfacht). Windzone für den Schulstandort im Tabellenbuch bzw. in der Windzonenkarte prüfen.</p>
+                    <p><strong>Annahmen Statik:</strong> γ<sub>M</sub> = 1,3, Kombinationen 1,35 G + 1,5 W + 0,75 S, 1,35 G + 1,5 S + 0,9 W und 1,0 G + 1,5 W (Sog) mit k<sub>mod</sub> = 0,9 sowie 1,35 G allein mit k<sub>mod</sub> = 0,6 (ständig, DIN EN 1995-1-1, 3.1.3), ψ<sub>0</sub> nach DIN EN 1990/NA. Bei Sog wirkt auch die waagerechte Dachkraft mit |c<sub>f,Sog</sub>|. Kennwerte C24 nach DIN EN 338, GL24h nach DIN EN 14080. Eingespannt: Knicklänge 2 H, Rückwandlast direkt auf die Stütze, Dachlast auf alle Stützen verteilt. Strebe: Strebe als starre Stütze, Wand- und Stützenlast zur Hälfte über das Dach, zur Hälfte in die Schwelle; Knicklänge vereinfacht max(h<sub>S</sub>; 2 · (H − h<sub>S</sub>)). Interaktion Druck bzw. Zug + Biegung nach DIN EN 1995-1-1 (6.23 bzw. 6.17), Kopfverschiebung mit charakteristischen Windlasten.</p>
                     <p><strong>Nicht erfasst:</strong> Stahlfuß, Anker und Fundament (nur die Kräfte werden angegeben), Anschlüsse der Strebe (Versatz), Torsion, Schiefstellung, Böenresonanz, Schneeanhäufungen.</p>
                     <p>Didaktische Vorbemessung für den Unterricht, keine geprüfte Statik.</p>
                 </section>
@@ -304,8 +304,8 @@
     </div>
 
     <script src="labor.js?v=c06c709daa"></script>
-    <script src="version.js?v=5.1"></script>
-    <script src="statik-core.js?v=9d8f957e82"></script>
+    <script src="version.js?v=5.2"></script>
+    <script src="statik-core.js?v=c1b7bc099a"></script>
     <script>
     (function () {
         const $ = id => document.getElementById(id);
@@ -392,7 +392,7 @@
             if (wandZeigen) {
                 g.fillStyle = C.wand; g.strokeStyle = C.mut; g.lineWidth = 1;
                 const wx = X(-a / 2 - 0.035), y1 = Y(P.zo), hh = (P.zo - P.zu) * s;
-                if (P.phiW < 1) g.setLineDash([6, 3]);
+                if (P.latte) g.setLineDash([6, 3]);
                 g.fillRect(wx, y1, 0.035 * s, hh); g.strokeRect(wx, y1, 0.035 * s, hh); g.setLineDash([]);
             }
             // Strebe
@@ -489,7 +489,7 @@
             const c1 = Math.cos(rad(12)), s1 = Math.sin(rad(12)), k = 0.62, c2 = Math.cos(rad(38)) * k, s2 = Math.sin(rad(38)) * k;
             const pj = (x, y, z) => { const X = back ? G - x : x, Y = back ? T - y : y; return [X * c1 - Y * c2, -X * s1 - Y * s2 - z]; };
             const far = (x, y) => { const X = back ? G - x : x, Y = back ? T - y : y; return X * s1 + Y * s2; };
-            const hasW = L.mitWand, hasS = L.mitSeiten, zu = P.zu, zo = P.zo, lat = P.phiW < 1;
+            const hasW = L.mitWand, hasS = L.mitSeiten, zu = P.zu, zo = P.zo, lat = P.latte;
             // Windpfeile
             const wind = [];
             if (q) {
@@ -529,6 +529,7 @@
             // maßgebende bzw. ausgesteifte Stütze
             let gi = Math.floor(P.nF / 2);
             const gy = T;
+            if (ein && q && hasW) gi = back ? P.nF - L.kW : L.kW;   // Rückwand: Stütze mit dem ungünstigsten Wandstreifen
             if (!ein) {
                 if (q) gi = back ? P.nF : 0;
                 else { const srt = brL.slice().sort((A, B) => far(xs[A], T) - far(xs[B], T)); gi = srt.length ? srt[0] : 0; }
@@ -706,7 +707,7 @@
             $('vIso').setAttribute('aria-pressed', String(VIEW === 'iso')); $('vSec').setAttribute('aria-pressed', String(VIEW !== 'iso'));
             $('vSide').textContent = SIDE === 'back' ? 'Blick von vorn' : 'Blick von hinten';
             const CN = { blech: 'Trapezblech', psk: 'Doppelstegplatten', gruen: 'extensives Gründach', igruen: 'intensives Gründach', eigen: 'eigene Eindeckung' };
-            $('sum').textContent = `Eingestellt: ${RN[P.dach]}${P.dach === 'flach' ? '' : ' ' + P.alpha + '°'}, ${CN[$('cov').value]}, Dachtiefe ${f(P.T, 1)} m, ${P.n} Räder, Stützenabstand ≤ ${f(P.L, 1)} m, ${P.holz.name}, Schneelastzone ${$('zone').value}${P.waende !== 'offen' ? ', Wand ' + (P.phiW < 1 ? 'Lattung' : 'geschlossen') : ''}.`;
+            $('sum').textContent = `Eingestellt: ${RN[P.dach]}${P.dach === 'flach' ? '' : ' ' + P.alpha + '°'}, ${CN[$('cov').value]}, Dachtiefe ${f(P.T, 1)} m, ${P.n} Räder, Stützenabstand ≤ ${f(P.L, 1)} m, ${P.holz.name}, Schneelastzone ${$('zone').value}${P.waende !== 'offen' ? ', Wand ' + (P.latte ? 'Lattung' : 'geschlossen') : ''}.`;
             $('Ho').textContent = f(P.H, 2) + ' m'; $('alphao').textContent = P.alpha + '°'; $('To').textContent = f(P.T, 1) + ' m'; $('Lo').textContent = f(P.L, 1) + ' m';
             $('no').textContent = P.n; $('po').textContent = f(P.p, 2) + ' m'; $('zuo').textContent = f(P.zu, 2) + ' m'; $('zoo').textContent = f(P.zo, 2) + ' m';
             $('ano').textContent = f(P.an, 2) + ' m'; $('phio').textContent = P.phi + '°'; $('nSo').textContent = P.nS;
@@ -740,7 +741,7 @@
             // Rechenweg
             const L = rr.Ld, h = rr.h, g1 = rr.lk[0], K = rr.K, list = [];
             list.push(`Böengeschwindigkeitsdruck: Windzone ${P.windzone}, Binnenland → <b>q<sub>p</sub> = ${f(P.qp)} kN/m²</b>`);
-            list.push(`Beiwerte: Dach c<sub>f</sub> = +${f(P.cfDruck)} (Druck) / ${f(P.cfSog)} (Sog), Reibung c<sub>fr</sub> = ${f(P.cfr)}; ${L.mitWand ? `Wand c<sub>p,net</sub> = ${P.phiW < 1 ? '1,3 · 0,7 = ' + f(WIND_VB.cpWand * P.phiW) : '1,3'}; ` : ''}Stütze c<sub>f</sub> = 2,0`);
+            list.push(`Beiwerte: Dach c<sub>f</sub> = +${f(P.cfDruck)} (Druck) / ${f(P.cfSog)} (Sog), Reibung c<sub>fr</sub> = ${f(P.cfr)}; ${L.mitWand ? `Rückwand c<sub>p,net</sub> nach Tabelle 7.9${P.latte ? ' (Lattung wie φ = 0,8)' : ''}: Bereiche A / B / C / D = ${L.cpR.map(x => f(x)).join(' / ')} <span class="vb-m">(ab dem freien Ende bis 0,3 h / 2 h / 4 h / dahinter, h = ${f(P.zo)} m${L.mitSeiten ? ', Seitenwände als Ecken' : ''})</span>; ` : ''}Stütze c<sub>f</sub> = 2,0`);
             list.push(`Anlage: ${f(P.G)} m lang, ${P.nF} Felder à ${f(P.Lf)} m, ${P.nP} Stützen; Dachfläche A = ${f(L.Ar, 1)} m²`);
             const Fr = dir === 'q' ? L.FhQ : L.FhL, mitSog = dir === 'q' && L.sh > 0, g3 = rr.lk[2];
             list.push(`Horizontalkraft aus dem Dach: F<sub>Dach</sub> = (${mitSog ? f(P.cfDruck) + ' · sin ' + P.alpha + '° + ' : ''}${f(P.cfr)}) · q<sub>p</sub> · A = <b>${f(Fr, 2)} kN</b> für die ganze Anlage` +
@@ -748,7 +749,7 @@
             if (ein) {
                 list.push(`Last auf eine Stütze (charakteristisch): Kopfkraft F = ${dir === 'q' ? 'F<sub>Dach</sub>' : '(F<sub>Dach</sub> + F<sub>Seitenwand</sub>)'} / ${P.nP} = <b>${f(h.Ph, 3)} kN</b>${dir === 'l' && L.mitSeiten ? ` <span class="vb-m">(F<sub>Seitenwand</sub> = ${f(L.FS, 2)} kN)</span>` : ''}` +
                     h.ws.map(x => `; ${x[3]}: w = <b>${f(x[0], 2)} kN/m</b> von ${f(x[1])} bis ${f(x[2])} m`).join('') +
-                    (dir === 'q' && L.mitWand ? ` <span class="vb-m">(w<sub>Wand</sub> = c<sub>p,net</sub> · q<sub>p</sub> · L = ${f(WIND_VB.cpWand * P.phiW)} · ${f(P.qp)} · ${f(P.Lf)})</span>` : ''));
+                    (dir === 'q' && L.mitWand ? ` <span class="vb-m">(w<sub>Wand</sub> = c<sub>p,net,m</sub> · q<sub>p</sub> · L = ${f(L.cpW)} · ${f(P.qp)} · ${f(P.Lf)}; c<sub>p,net,m</sub> = Mittel im ungünstigsten Streifen der Breite L um eine Stütze)</span>` : ''));
                 list.push(`Einspannmoment M<sub>k</sub> = F · H + Σ w · l · Hebel = <b>${f(rr.kr.M, 2)} kNm</b>, Querkraft V<sub>k</sub> = <b>${f(rr.kr.V, 2)} kN</b>; Bemessung M<sub>Ed</sub> = 1,5 · M<sub>k</sub> = <b>${f(g1.MEd, 2)} kNm</b>` +
                     (mitSog ? `; LK 3 (Sog): F = ${f(L.FhQSog, 2)} / ${P.nP} = ${f(rr.hSog.Ph, 3)} kN, M<sub>k</sub> = ${f(rr.krSog.M, 2)} kNm, M<sub>Ed</sub> = <b>${f(g3.MEd, 2)} kNm</b>` : ''));
                 list.push(`Normalkraft: G<sub>k</sub> = ${f(L.G, 2)} kN, S<sub>k</sub> = ${f(L.S, 2)} kN, W<sub>Druck</sub> = ${f(L.Wd, 2)} kN, W<sub>Sog</sub> = ${f(L.Wu, 2)} kN <span class="vb-m">(Einzugsfläche ${f(L.Av, 2)} m²)</span>`);

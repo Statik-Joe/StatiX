@@ -11,6 +11,8 @@ const {
     bemesseStuetzeVertikal,
     interpoliereAlpha,
     WIND_DACH_CF,
+    wandBeiwerte,
+    wandIntegral,
     windSystem,
     windLasten,
     windHorizontal,
@@ -68,8 +70,11 @@ test('Pfette: Lasten und Nachweise für 12/14 von Hand nachgerechnet', () => {
     nah(n.w, 8.3606, 1e-3);                                  // 5 q L⁴ / (384 E I), q = g_k + q_k
     nah(n.wGrenz, 3500 / 300, 1e-9);
     nah(n.etaW, 0.7166, 1e-4);
-    nah(n.tau, 0.43775, 1e-5);                               // 1,5 · V / (k_cr · b · h)
-    nah(n.etaV, 0.43775 / (0.9 * 4 / 1.3), 1e-5);
+    // Schub mit k_cr = 2,0 / f_v,k = 0,5 (DIN EN 1995-1-1/NA): τ = 1,5 · 3284,9 N / (0,5 · 120 · 140 mm²)
+    nah(HOLZ_VB.C24.kcr, 0.5, 1e-12);
+    nah(HOLZ_VB.GL24h.kcr, 2.5 / 3.5, 1e-12);
+    nah(n.tau, 0.586586, 1e-5);
+    nah(n.etaV, 0.586586 / (0.9 * 4 / 1.3), 1e-5);
     // erforderliche Höhe aus der Durchbiegung etwa 12,5 cm → nächste Standardhöhe 14 cm
     nah(p.h / 10, 12.5, 0.1);
     // leichtes Dach: G + S maßgebend (1,877 / 0,9 > 1,35 · 0,4013 / 0,6)
@@ -180,6 +185,32 @@ const WIND = {
     n: 20, p: 0.7, windzone: '1', grenze: 150, konstruktiv: true
 };
 
+test('Wand c_p,net (DIN EN 1991-1-4, Tabelle 7.9): Bereiche, Länge, Ecken und Lattung', () => {
+    assert.deepEqual(wandBeiwerte(6, 2, 0, false), [2.3, 1.4, 1.2, 1.2]);      // l/h = 3
+    assert.deepEqual(wandBeiwerte(10, 2, 0, false), [2.9, 1.8, 1.4, 1.2]);     // l/h = 5
+    assert.deepEqual(wandBeiwerte(30, 2, 0, false), [3.4, 2.1, 1.7, 1.2]);     // l/h ≥ 10
+    assert.deepEqual(wandBeiwerte(30, 2, 2, false), [2.1, 1.8, 1.4, 1.2]);     // mit Ecken (Länge ≥ h)
+    wandBeiwerte(30, 2, 1, false).forEach((v, i) => nah(v, ([3.4, 2.1, 1.7, 1.2][i] + [2.1, 1.8, 1.4, 1.2][i]) / 2, 1e-12));
+    assert.deepEqual(wandBeiwerte(30, 2, 0, true), [1.2, 1.2, 1.2, 1.2]);      // Lattung wie φ = 0,8
+    // Integral: Wand 20 m, h = 2 m, beide Enden frei → je Ende 0,6 A + 3,4 B + 4,0 C, Mitte 4,0 m D
+    const w = [3, 2, 1.5, 1];
+    nah(wandIntegral(w, 20, 2, 0, 20, true), 2 * (0.6 * 3 + 3.4 * 2 + 4 * 1.5) + 4 * 1, 1e-12);
+    nah(wandIntegral(w, 20, 2, 0, 1, true), 0.6 * 3 + 0.4 * 2, 1e-12);
+    // nur ein freies Ende (Seitenwand): das andere Ende bleibt im Bereich, der dort gilt
+    nah(wandIntegral(w, 3, 2, 0, 3, false), 0.6 * 3 + 2.4 * 2, 1e-12);
+});
+
+test('Satteldach: Kraftbeiwerte nach Tabelle 7.7, unter 5° wie bei 5°', () => {
+    const P = windSystem(Object.assign({}, WIND, { dach: 'sattel', alpha: 20 }));
+    nah(P.cfDruck, 0.6, 1e-12);
+    nah(P.cfSog, -1.2, 1e-12);                                                    // mit Rückwand (φ = 1)
+    nah(windSystem(Object.assign({}, WIND, { dach: 'sattel', alpha: 20, waende: 'offen' })).cfSog, -0.9, 1e-12);
+    nah(windSystem(Object.assign({}, WIND, { dach: 'sattel', alpha: 3 })).cfDruck, 0.3, 1e-12);
+    nah(windSystem(Object.assign({}, WIND, { dach: 'sattel', alpha: 12.5 })).cfDruck, 0.4, 1e-12);
+    // Pultdach unverändert nach Tabelle 7.6
+    nah(windSystem(Object.assign({}, WIND, { dach: 'pult', alpha: 20 })).cfDruck, 0.8, 1e-12);
+});
+
 test('Wind: Eingaben, Lasten und Kopfkraft für eine eingespannte Stütze 12/12', () => {
     const P = windSystem(WIND);
     assert.equal(P.nF, 4);
@@ -192,16 +223,27 @@ test('Wind: Eingaben, Lasten und Kopfkraft für eine eingespannte Stütze 12/12'
     const Ld = windLasten(12, P);
     nah(Ld.Ar, 35 / Math.cos(10 * Math.PI / 180), 1e-9);
     nah(Ld.FhQ, (0.5 * Math.sin(10 * Math.PI / 180) + 0.04) * 0.5 * Ld.Ar, 1e-9);   // 2,254 kN
-    nah(Ld.wW, 1.3 * 0.5 * 3.5, 1e-12);   // 2,275 kN/m
+    // Rückwand 14 m lang, h = 2,40 m (l/h = 5,83, zwei freie Enden): c_p,net nach Tabelle 7.9 zwischen l/h = 5 und 10
+    const t = (14 / 2.4 - 5) / 5;
+    [2.9 + 0.5 * t, 1.8 + 0.3 * t, 1.4 + 0.3 * t, 1.2].forEach((v, i) => nah(Ld.cpR[i], v, 1e-12));   // A 2,98 · B 1,85 · C 1,45 · D 1,2
+    // Bereiche ab jedem Ende: A bis 0,72 m, B bis 4,80 m, C bis 9,60 m (hier bis zur Mitte bei 7 m).
+    // Ungünstigster Streifen: Stütze bei 3,50 m, Streifen 1,75 … 5,25 m = 3,05 m in B und 0,45 m in C
+    nah(Ld.wW, 0.5 * (3.05 * Ld.cpR[1] + 0.45 * Ld.cpR[2]), 1e-12);   // 3,148 kN/m
+    nah(Ld.cpW, Ld.wW / 0.5 / 3.5, 1e-12);                             // im Mittel 1,80
+    assert.equal(Ld.kW, 1);                                            // zweite Stütze vom Ende
+    // ganze Wand: je Hälfte 0,72 m A + 4,08 m B + 2,20 m C
+    nah(Ld.FW, 0.5 * 2.3 * 2 * (0.72 * Ld.cpR[0] + 4.08 * Ld.cpR[1] + 2.2 * Ld.cpR[2]), 1e-9);
     nah(Ld.wP, 2.0 * 0.5 * 0.12, 1e-12);  // 0,12 kN/m
     nah(Ld.G, 0.253857 * 4.375 + 0.12 * 3.5 + 5 * 0.0144 * 2.4, 1e-5);   // 1,703 kN
     const h = windHorizontal(Ld, P, 'q', 'ein');
     nah(h.Ph, 0.2253658, 1e-6);
     const kr = windKragstuetze(h, P.H);
     // M_k = F · H + w_Wand · 2,30 · 1,25 + w_Stütze · 2,40² / 2
-    nah(kr.M, 0.540878 + 6.540625 + 0.3456, 1e-5);   // 7,427 kNm
-    nah(kr.V, 0.2253658 + 2.275 * 2.3 + 0.12 * 2.4, 1e-6);
-    nah(kr.dEI, 10.97013, 1e-4);                      // kNm³
+    nah(kr.M, 0.540878 + Ld.wW * 2.3 * 1.25 + 0.3456, 1e-5);   // 9,936 kNm
+    nah(kr.V, 0.2253658 + Ld.wW * 2.3 + 0.12 * 2.4, 1e-6);
+    // w · EI = F · H³/3 + Σ w/6 · (H · (z₂³ − z₁³) − (z₂⁴ − z₁⁴)/4)
+    const teil = (w, z1, z2) => w / 6 * (2.4 * (z2 ** 3 - z1 ** 3) - (z2 ** 4 - z1 ** 4) / 4);
+    nah(kr.dEI, 0.2253658 * 2.4 ** 3 / 3 + teil(Ld.wW, 0.1, 2.4) + teil(0.12, 0, 2.4), 1e-6);   // kNm³
     nah(windMomentKragstuetze(h, P.H, 0), kr.M, 1e-9);
     nah(windMomentKragstuetze(h, P.H, P.H), 0, 1e-12);
     const r = windNachweis(12, P, 'q', 'ein');
@@ -223,13 +265,13 @@ test('Wind: Dach im Sog (LK 3) mit der waagerechten Dachkraft aus |c_f,Sog|', ()
     const r = windNachweis(12, P, 'q', 'ein');
     nah(r.hSog.Ph, 0.503078, 1e-5);
     // M_k,Sog = M_k,Druck + (F_Sog − F_Druck) · H
-    nah(r.krSog.M, 7.427103 + (0.503078 - 0.2253658) * 2.4, 1e-5);
+    nah(r.krSog.M, r.kr.M + (0.503078 - 0.2253658) * 2.4, 1e-5);
     nah(r.lk[2].MEd, 1.5 * r.krSog.M, 1e-9);
     assert.equal(r.lk[2].h, r.hSog);
     assert.equal(r.lk[0].h, r.h);
-    // Kopfverschiebung mit dem ungünstigeren Windfall (Sog): (10,970 + 0,2777 · 2,4³ / 3) / EI
-    nah(r.krSog.dEI, 12.24983, 1e-4);
-    nah(r.w, 12.24983 / 190.08 * 1000, 0.001);          // 64,4 mm > 16 mm
+    // Kopfverschiebung mit dem ungünstigeren Windfall (Sog): (w · EI)_Druck + 0,2777 · 2,4³ / 3
+    nah(r.krSog.dEI, r.kr.dEI + (r.hSog.Ph - r.h.Ph) * 2.4 ** 3 / 3, 1e-9);
+    nah(r.w, r.krSog.dEI / 190.08 * 1000, 1e-9);
     // längs: nur Reibung, Druck und Sog gleich
     const l = windNachweis(12, P, 'l', 'ein');
     nah(l.hSog.Ph, l.h.Ph, 1e-12);
@@ -258,15 +300,16 @@ test('Wind: Strebe mit Schwelle – Kopfkraft, Strebenkraft und Kopfverschiebung
     const P = windSystem(WIND);
     const r = windNachweis(12, P, 'q', 'str');
     nah(r.h.stuetzen, 10 * 0.12 * 2.4 / 2, 1e-12);
-    nah(r.h.wandF, 1.3 * 0.5 * 14 * 2.3 * 1.25 / 2.4, 1e-9);
-    nah(r.h.Ph, 7.29735, 1e-5);                       // zwei ausgesteifte Stützen (Stirnseiten)
-    nah(r.lk[0].MEd, 1.5 * 7.29735 * 0.4, 1e-5);      // F_d · (H − a)
-    nah(r.lk[0].S, 1.5 * 7.29735 * 2.4 / 2.0 / Math.cos(Math.PI / 4), 1e-4);
+    nah(r.h.wandF, r.Ld.FW * 1.25 / 2.4, 1e-9);        // Anteil z_m / H der Wandkraft geht ins Dach
+    const Ph = (r.Ld.FhQ + r.h.wandF + r.h.stuetzen) / 2;   // zwei ausgesteifte Stützen (Stirnseiten)
+    nah(r.h.Ph, Ph, 1e-9);                             // 9,56 kN
+    nah(r.lk[0].MEd, 1.5 * Ph * 0.4, 1e-9);            // F_d · (H − a)
+    nah(r.lk[0].S, 1.5 * Ph * 2.4 / 2.0 / Math.cos(Math.PI / 4), 1e-9);
     nah(r.c, 2.0, 1e-12);
-    // LK 3: Dachkraft bei Sog, je Stirnseite halb: 7,297 + (5,031 − 2,254) / 2 = 8,686 kN
-    nah(r.hSog.Ph, 8.68591, 1e-4);
-    nah(r.lk[2].Fd, 1.5 * 8.68591, 1e-3);
-    nah(r.w, 8.68591 * 0.16 * 2.4 / (3 * 190.08) * 1000, 1e-3);   // 5,85 mm (Sog ungünstiger)
+    // LK 3: Dachkraft bei Sog, je Stirnseite halb: + (5,031 − 2,254) / 2 = + 1,389 kN
+    nah(r.hSog.Ph, Ph + (5.03078 - 2.25366) / 2, 1e-4);
+    nah(r.lk[2].Fd, 1.5 * r.hSog.Ph, 1e-9);
+    nah(r.w, r.hSog.Ph * 0.16 * 2.4 / (3 * 190.08) * 1000, 1e-9);   // Sog ungünstiger
 });
 
 test('Wind: gewählter Querschnitt erfüllt alle Nachweise, der nächstkleinere nicht', () => {

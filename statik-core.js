@@ -1092,17 +1092,20 @@ function erzeugePruefungsaufgabe(einstellungen) {
 //              E_0,g,mean 11 500, E_0,g,05 9 600
 //   β_c (Imperfektionsbeiwert beim Knicken): 0,2 Vollholz, 0,1 Brettschichtholz – DIN EN 1995-1-1, Gl. (6.29)
 //   k_c,90 (Querdruck bei Einzelauflagern): 1,5 Vollholz, 1,75 Brettschichtholz – DIN EN 1995-1-1, 6.1.5(4)
+//   k_cr (Rissbeiwert beim Schubnachweis) nach DIN EN 1995-1-1/NA, NDP zu 6.1.7(2): 2,0 / f_v,k für Vollholz
+//              (C24: 0,50) und 2,5 / f_v,k für Brettschichtholz (GL24h: 0,714); Empfehlung ohne NA wäre 0,67.
+//              Gewählt nach Absprache vom 25.12.2026 – bitte im Tabellenbuch bestätigen.
 // Querschnittsreihen: übliche Handelsmaße (Annahme, Lieferprogramm des Holzhandels prüfen).
 //   pfette*: Breiten und Höhen der Pfette (Modul 9); stuetzen: Stützenquerschnitte a/a unter Wind (Modul 10)
 const HOLZ_VB = {
     C24: {
         id: 'C24', name: 'KVH C24', lang: 'KVH C24 (Vollholz)', fmk: 24, ft0k: 14, fc0k: 21, fc90k: 2.5, fvk: 4.0,
-        E: 11000, E05: 7400, betaC: 0.2, kc90: 1.5,
+        E: 11000, E05: 7400, betaC: 0.2, kc90: 1.5, kcr: 2.0 / 4.0,
         pfetteB: [8, 10, 12, 14, 16], pfetteH: [10, 12, 14, 16, 18, 20, 22, 24], stuetzen: [10, 12, 14, 16, 18, 20, 24]
     },
     GL24h: {
         id: 'GL24h', name: 'BSH GL24h', lang: 'BSH GL24h (Brettschichtholz)', fmk: 24, ft0k: 19.2, fc0k: 24, fc90k: 2.5, fvk: 3.5,
-        E: 11500, E05: 9600, betaC: 0.1, kc90: 1.75,
+        E: 11500, E05: 9600, betaC: 0.1, kc90: 1.75, kcr: 2.5 / 3.5,
         pfetteB: [8, 10, 12, 14, 16, 18, 20], pfetteH: [12, 16, 20, 24, 28, 32, 36, 40], stuetzen: [10, 12, 14, 16, 18, 20, 24, 28, 32]
     }
 };
@@ -1118,13 +1121,12 @@ const STREBEN_VB = [8, 10, 12, 14, 16];
 //              3.1.3(2) gilt je Kombination k_mod der Last mit der kürzesten Dauer; jede Kombination wird für sich
 //              nachgewiesen. Bei schwerem Dach (Gründach) ist 1,35 · G mit k_mod = 0,6 oft maßgebend.
 //   gammaM 1,3: Vollholz und Brettschichtholz – DIN EN 1995-1-1/NA, Tabelle NA.2
-//   kcr 0,67:  Rissbeiwert beim Schubnachweis, Empfehlung in DIN EN 1995-1-1, 6.1.7(2).
-//              Offen: Der deutsche NA nennt k_cr = 2,0 / f_v,k für Vollholz (C24: 0,5) und 2,5 / f_v,k für BSH (0,71) – bitte prüfen.
+//   k_cr:      je Holzart in HOLZ_VB (deutscher NA)
 //   kdef 0,8:  Kriechbeiwert Nutzungsklasse 2 – DIN EN 1995-1-1, Tabelle 3.2 (Schnee kriecht nicht: ψ₂ = 0 bis NN + 1000 m)
 //   wichte 5:  kN/m³, Nadelholz auf der sicheren Seite (DIN EN 1991-1-1, Tabelle A.3: C24 4,2, GL24h 3,7 – wie in Modul 3)
 //   mu 0,8:    Formbeiwert μ₁ der Schneelast für 0° ≤ α ≤ 30° – DIN EN 1991-1-3, Tabelle 5.2
 //   psi0S 0,5, psi0W 0,6: Kombinationsbeiwerte Schnee (bis NN + 1000 m) und Wind – DIN EN 1990/NA, Tabelle NA.A.1.1
-const HOLZBAU_VB = { kmod: 0.9, kmodG: 0.6, gammaM: 1.3, kcr: 0.67, kdef: 0.8, wichte: 5.0, mu: 0.8, psi0S: 0.5, psi0W: 0.6 };
+const HOLZBAU_VB = { kmod: 0.9, kmodG: 0.6, gammaM: 1.3, kdef: 0.8, wichte: 5.0, mu: 0.8, psi0S: 0.5, psi0W: 0.6 };
 
 // Charakteristische Schneelast auf dem Boden s_k [kN/m²] nach DIN EN 1991-1-3/NA, Gleichungen NA.1 bis NA.3:
 //   Zone 1: s_k = 0,19 + 0,91 · ((A + 140) / 760)² ≥ 0,65     Zone 2: 0,25 + 1,91 · (…)² ≥ 0,85
@@ -1188,7 +1190,7 @@ function bemessePfette(L, b, eingabe) {
     const fvd = HOLZBAU_VB.kmod * holz.fvk / HOLZBAU_VB.gammaM;
     const fmdG = HOLZBAU_VB.kmodG * holz.fmk / HOLZBAU_VB.gammaM;
     const fvdG = HOLZBAU_VB.kmodG * holz.fvk / HOLZBAU_VB.gammaM;
-    const kcr = HOLZBAU_VB.kcr;
+    const kcr = holz.kcr;
     // Schnittgrößen und erforderliche Höhen [mm] für eine angenommene Höhe h [m] (Eigengewicht)
     const fuerHoehe = h => {
         const gEigen = HOLZBAU_VB.wichte * bm * h;
@@ -1286,18 +1288,65 @@ function bemesseStuetzeVertikal(L, Ed, b, eingabe) {
 // Vereinfachter Böengeschwindigkeitsdruck q_p [kN/m²] für das Binnenland, Gebäudehöhe bis 10 m:
 //   DIN EN 1991-1-4/NA, Tabelle NA.B.3. Windzone des Standorts in der Windzonenkarte (Tabellenbuch) prüfen.
 const WINDZONEN_QP = { '1': 0.50, '2': 0.65, '3': 0.80, '4': 0.95 };
-// Kraftbeiwerte c_f eines freistehenden Pultdachs bei α = 0°, 5°, …, 30° – DIN EN 1991-1-4, Tabelle 7.6:
-//   Druck (max) sowie Sog (min) für Versperrung φ = 0 (frei) und φ = 1 (ganz versperrt; hier vereinfacht für „mit Wand“).
+// Kraftbeiwerte c_f freistehender Dächer bei α = 0°, 5°, …, 30°: Druck (max) sowie Sog (min) für Versperrung φ = 0
+// (frei) und φ = 1 (ganz versperrt; hier vereinfacht für „mit Wand“).
+//   Pultdach: DIN EN 1991-1-4, Tabelle 7.6.
+//   Satteldach (*Sattel): DIN EN 1991-1-4, Tabelle 7.7 für α = +5° … +30° (Wert bei 0° = Wert bei 5°, die Tabelle
+//   beginnt bei ±5°). Werte bitte im Tabellenbuch gegenprüfen (Stand 25.12.2026 nicht an der Norm abgelesen).
 const WIND_DACH_CF = {
     druck: [0.2, 0.4, 0.5, 0.7, 0.8, 1.0, 1.2],
     sogOffen: [-0.5, -0.7, -0.9, -1.1, -1.3, -1.6, -1.8],
-    sogVersperrt: [-1.3, -1.4, -1.4, -1.4, -1.4, -1.4, -1.4]
+    sogVersperrt: [-1.3, -1.4, -1.4, -1.4, -1.4, -1.4, -1.4],
+    druckSattel: [0.3, 0.3, 0.4, 0.4, 0.6, 0.7, 0.9],
+    sogOffenSattel: [-0.6, -0.6, -0.7, -0.8, -0.9, -1.0, -1.0],
+    sogVersperrtSattel: [-0.9, -0.9, -0.9, -0.9, -1.2, -1.3, -1.3]
 };
-// Wand: c_p,net = 1,3 (Druck- und Sogseite zusammen, Bereiche D und E einer Gebäudewand, DIN EN 1991-1-4,
-//   Tabelle 7.1, gerundet – vereinfachte Annahme), Lattung mit Lücken · 0,7 (Annahme).
+// Wand: wie eine freistehende Wand, resultierender Druckbeiwert c_p,net (Luv- und Leeseite zusammen) nach
+//   DIN EN 1991-1-4, 7.4.1, Tabelle 7.9 und Bild 7.19, Bereiche ab dem freien Wandende: A bis 0,3 h, B bis 2 h,
+//   C bis 4 h, D dahinter (h = Oberkante der Wand über Gelände).
+//   Völligkeit φ = 1 (geschlossen): je nach Länge l/h ≤ 3, 5, ≥ 10 (dazwischen linear) bzw. mit Winkelstützwänden
+//   („Ecken“, Seitenwände mit Länge ≥ h; kürzer: linear zwischen frei und mit Ecken).
+//   Lattung mit Lücken wie φ = 0,8 (Annahme): 1,2 in allen Bereichen.
+//   Werte bitte im Tabellenbuch gegenprüfen (die Zeile „mit Ecken“ 2,1 / 1,8 / 1,4 / 1,2 ist durch ein Rechenbeispiel
+//   belegt, die übrigen Zeilen nicht an der Norm abgelesen).
 // Stütze: c_f = 2,0 für den scharfkantigen Quadratquerschnitt (DIN EN 1991-1-4, 7.6: c_f,0 ≈ 2,1 bei d/b = 1,
 //   ohne Abminderung – vereinfachte Annahme).
-const WIND_VB = { cpWand: 1.3, cfStuetze: 2.0, latte: 0.7, pfetteEigen: 0.12 };
+const WAND_CPNET = {
+    lh3: [2.3, 1.4, 1.2, 1.2],
+    lh5: [2.9, 1.8, 1.4, 1.2],
+    lh10: [3.4, 2.1, 1.7, 1.2],
+    ecken: [2.1, 1.8, 1.4, 1.2],
+    latte: [1.2, 1.2, 1.2, 1.2]
+};
+const WIND_VB = { cfStuetze: 2.0, pfetteEigen: 0.12 };
+
+// c_p,net der Bereiche A, B, C, D für eine Wand der Länge l und Höhe h [m].
+// ecke: Länge der Winkelstützwände (Seitenwände) in m, 0 = freie Enden; latte: Lattung mit Lücken (φ = 0,8).
+function wandBeiwerte(l, h, ecke, latte) {
+    if (latte) return WAND_CPNET.latte.slice();
+    const lh = h > 0 ? l / h : 10;
+    const zwischen = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    const frei = lh <= 3 ? WAND_CPNET.lh3 : lh <= 5 ? zwischen(WAND_CPNET.lh3, WAND_CPNET.lh5, (lh - 3) / 2)
+        : lh < 10 ? zwischen(WAND_CPNET.lh5, WAND_CPNET.lh10, (lh - 5) / 5) : WAND_CPNET.lh10;
+    const t = h > 0 ? Math.max(0, Math.min(1, (ecke || 0) / h)) : 0;
+    return zwischen(frei, WAND_CPNET.ecken, t);
+}
+
+// Integral von c_p,net über x1 … x2 [m] entlang einer Wand der Länge l (Einheit m; mal q_p · Höhe = Kraft).
+// Bereichsgrenzen 0,3 h, 2 h, 4 h ab jedem freien Ende; beideEnden = false: nur das Ende bei x = 0 ist frei.
+function wandIntegral(werte, l, h, x1, x2, beideEnden) {
+    const grenzen = [0.3 * h, 2 * h, 4 * h];
+    const pkt = [x1, x2];
+    grenzen.forEach(g => { pkt.push(g); if (beideEnden) pkt.push(l - g); });
+    const xs = pkt.filter(x => x >= x1 && x <= x2).sort((a, b) => a - b);
+    let summe = 0;
+    for (let i = 0; i < xs.length - 1; i++) {
+        const m = (xs[i] + xs[i + 1]) / 2, d = beideEnden ? Math.min(m, l - m) : m;
+        const bereich = d < grenzen[0] ? 0 : d < grenzen[1] ? 1 : d < grenzen[2] ? 2 : 3;
+        summe += werte[bereich] * (xs[i + 1] - xs[i]);
+    }
+    return summe;
+}
 // Lastfälle (DIN EN 1990/NA): Wind führend, Schnee führend, abhebender Wind mit günstigem Eigengewicht und nur
 // Eigengewicht. k_mod je Lastfall nach der Last mit der kürzesten Dauer (DIN EN 1995-1-1, 3.1.3(2)): mit Schnee oder
 // Wind 0,9, nur Eigengewicht 0,6 (ständig). Reihenfolge nicht ändern: Modul 10 liest lk[0] und lk[2] direkt.
@@ -1329,12 +1378,14 @@ function windSystem(e) {
     const G = e.n * e.p, nF = Math.max(1, Math.ceil(G / e.L - 1e-9)), reihen = dach === 'sattel' ? 3 : 2;
     const P = {
         holz: HOLZ_VB[e.holz] || HOLZ_VB.C24, dach, alpha, T: e.T, L: e.L, H: e.H, gE, gUK: Math.max(0, Number(e.gUK) || 0),
-        cfr: ed.cfr, sk: schneelastBoden(e.zone, e.A), waende: e.waende, phiW: e.wandart === 'latt' ? WIND_VB.latte : 1,
+        cfr: ed.cfr, sk: schneelastBoden(e.zone, e.A), waende: e.waende, latte: e.wandart === 'latt',
         zu0: e.zu, zo0: e.zo, wandBisDach: e.wandBisDach, richtung: e.richtung, an0: e.anschluss, phi: e.phi, nS: e.nS,
         n: e.n, p: e.p, G, nF, Lf: G / nF, reihen, nP: (nF + 1) * reihen, e: e.T / 2,
         windzone: e.windzone, qp: WINDZONEN_QP[e.windzone] || WINDZONEN_QP['1'],
-        cfDruck: interpoliereAlpha(WIND_DACH_CF.druck, alpha),
-        cfSog: interpoliereAlpha(e.waende === 'offen' ? WIND_DACH_CF.sogOffen : WIND_DACH_CF.sogVersperrt, alpha),
+        cfDruck: interpoliereAlpha(dach === 'sattel' ? WIND_DACH_CF.druckSattel : WIND_DACH_CF.druck, alpha),
+        cfSog: interpoliereAlpha(e.waende === 'offen'
+            ? (dach === 'sattel' ? WIND_DACH_CF.sogOffenSattel : WIND_DACH_CF.sogOffen)
+            : (dach === 'sattel' ? WIND_DACH_CF.sogVersperrtSattel : WIND_DACH_CF.sogVersperrt), alpha),
         grenze: e.grenze, konstruktiv: e.konstruktiv
     };
     return windMitHoehe(P, e.H);
@@ -1353,7 +1404,10 @@ function windMitHoehe(P, H) {
 //   Horizontalkräfte der ganzen Anlage aus dem Dach: quer (c_f · sin α + c_fr) · q_p · A_Dach, längs c_fr · q_p · A_Dach.
 //   Quer bei Druck mit c_f,Druck (FhQ), bei Sog mit |c_f,Sog| (FhQSog): Die Dachkraft steht senkrecht auf der
 //   Dachfläche, ihr waagerechter Anteil wächst mit |c_f|. (Satteldach: kein waagerechter Anteil aus c_f, vereinfacht.)
-//   Wände c_p,net · q_p, Stütze c_f · q_p · a.
+//   Wände c_p,net · q_p mit c_p,net nach Bereichen (wandBeiwerte, wandIntegral): Rückwand der Länge G mit zwei freien
+//   Enden (bzw. mit den Seitenwänden als Ecken), je Stütze der ungünstigste Streifen der Breite L_f um die Stütze
+//   (wW, cpW = Mittelwert in diesem Streifen); Seitenwand der Länge T mit einem freien Ende (vorn), Ecke = Rückwand.
+//   Stütze c_f · q_p · a.
 function windLasten(a, P) {
     const am = a / 100, ca = Math.cos(P.alpha * Math.PI / 180), Av = P.Lf * P.e;
     const gA = (P.gE + P.gUK) / ca, Ar = P.G * P.T / ca;
@@ -1363,11 +1417,21 @@ function windLasten(a, P) {
     const sinA = P.dach === 'sattel' ? 0 : Math.sin(P.alpha * Math.PI / 180);
     const sh = P.cfDruck * sinA, shSog = Math.abs(P.cfSog) * sinA;
     const hw = P.zo - P.zu, zm = (P.zu + P.zo) / 2, mitWand = P.waende !== 'offen', mitSeiten = P.waende === 'rs';
-    const cw = WIND_VB.cpWand * P.phiW * P.qp;
+    // Rückwand: Bereiche ab den freien Enden, Höhe h = Oberkante Wand
+    const cpR = wandBeiwerte(P.G, P.zo, mitSeiten ? P.T : 0, P.latte);
+    let maxStreifen = 0, kW = 0;   // kW: Nummer der Stütze mit dem ungünstigsten Streifen (0 = Ende)
+    for (let k = 0; k <= P.nF; k++) {
+        const x1 = Math.max(0, (k - 0.5) * P.Lf), x2 = Math.min(P.G, (k + 0.5) * P.Lf);
+        const streifen = wandIntegral(cpR, P.G, P.zo, x1, x2, true);
+        if (streifen > maxStreifen + 1e-12) { maxStreifen = streifen; kW = k; }
+    }
+    const cpS = wandBeiwerte(P.T, P.zo, P.G, P.latte);
+    const intR = wandIntegral(cpR, P.G, P.zo, 0, P.G, true), intS = wandIntegral(cpS, P.T, P.zo, 0, P.T, false);
     return {
         G, S, Wd, Wu, Av, Ar, gA, sh, shSog, FhQ: (sh + P.cfr) * P.qp * Ar, FhQSog: (shSog + P.cfr) * P.qp * Ar, FhL: P.cfr * P.qp * Ar,
-        hw, zm, mitWand, mitSeiten,
-        wW: mitWand ? cw * P.Lf : 0, FW: mitWand ? cw * P.G * hw : 0, FS: mitSeiten ? cw * P.T * hw : 0,
+        hw, zm, mitWand, mitSeiten, cpR, cpS, kW,
+        cpW: mitWand && P.Lf > 0 ? maxStreifen / P.Lf : 0, cpWm: mitWand && P.G > 0 ? intR / P.G : 0, cpSm: mitSeiten && P.T > 0 ? intS / P.T : 0,
+        wW: mitWand ? maxStreifen * P.qp : 0, FW: mitWand ? intR * P.qp * hw : 0, FS: mitSeiten ? intS * P.qp * hw : 0,
         wP: WIND_VB.cfStuetze * P.qp * am
     };
 }
@@ -1577,6 +1641,9 @@ if (typeof module !== 'undefined' && module.exports) {
         WINDZONEN_QP,
         WIND_DACH_CF,
         WIND_VB,
+        WAND_CPNET,
+        wandBeiwerte,
+        wandIntegral,
         WIND_LASTFAELLE,
         interpoliereAlpha,
         windSystem,
