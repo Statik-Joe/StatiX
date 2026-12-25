@@ -1,9 +1,9 @@
 // ==========================================================================
-// Gemeinsamer Rechenkern für Einfeldträger mit optionalen Kragarmen.
-// Wird von Modul 4 (Schnittgrößen) und Modul 5 (Diagramme zuordnen) genutzt,
-// damit beide Module garantiert gleich rechnen. Getestet in tests/statik-core.test.js
-// (npm test) gegen Tabellenwerte wie M = F·L/4 und M = q·L²/8.
+// Gemeinsamer Rechenkern aller Module (Übersicht: TECHNIK.md). Jede Rechnung steht nur hier, damit alle
+// Module garantiert gleich rechnen. Getestet in tests/statik-core.test.js und tests/holzbau.test.js (npm test)
+// gegen Handrechnungen, Tabellenwerte wie M = F·L/4 und M = q·L²/8 und Aufgaben der Abschlussprüfung.
 //
+// Einfeldträger mit optionalen Kragarmen (Modul 4, 5 und 8) –
 // Koordinaten: x in m, Auflager A (Festlager) bei x = 0, Auflager B (Loslager) bei x = L.
 // Kragarme liegen bei x < 0 (links) bzw. x > L (rechts).
 // Lasten wirken nach unten und sind positiv: Einzellasten F [kN], Streckenlasten q [kN/m].
@@ -11,9 +11,8 @@
 // nach oben zeigt; M positiv bei Zug an der Unterseite (Feldmoment).
 // ==========================================================================
 
-// system = { L, pointLoads: [{ F, x }], udls: [{ q, start, end }] }
-// Liefert Auflagerkräfte A, B, Gesamtlast und die Funktion schnitt(x) -> { Q, M }.
-// Winkel werden von der Trägerachse aus gemessen: 0° nach rechts, 90° nach unten.
+// Schräge Einzelkraft in Modul 4 zerlegen. Winkel werden von der Trägerachse aus gemessen: 0° nach rechts,
+// 90° nach unten (anders als in Modul 1, dort gegen den Uhrzeigersinn ab der x-Achse).
 function zerlegeKraft(F, alpha) {
     const radians = (alpha * Math.PI) / 180;
     return {
@@ -209,6 +208,8 @@ function bemessungsfestigkeit(werkstoff, kmod) {
     return werkstoff.art === 'holz' ? kmod * werkstoff.fk / werkstoff.gammaM : werkstoff.fk / werkstoff.gammaM;
 }
 
+// system = { L, pointLoads: [{ F, x }], udls: [{ q, start, end }] }
+// Liefert Auflagerkräfte A, B, Gesamtlast und die Funktion schnitt(x) -> { Q, M }.
 function berechneTraeger(system) {
     const L = system.L;
     const pointLoads = system.pointLoads || [];
@@ -952,7 +953,7 @@ function erzeugeStuetzweite(rnd, art, h) {
 // Tragsituation aus Grundriss und Schnitt (Modul 8): ein Raum mit der Decke Pos. 1. Die Balken bzw. der Unterzug
 // spannen in x-Richtung zwischen zwei Wänden quer dazu; Wände parallel zur Spannrichtung tragen nicht.
 // Maße nach der Maßordnung im Hochbau (DIN 4172, Baurichtmaß 12,5 cm): lichte Weiten n · 12,5 cm + 1 cm (z. B. 4,01 m),
-// Wanddicken 36,5 / 24 / 17,5 cm (n · 12,5 cm − 1 cm) und 30 cm, Balkonüberstand n · 12,5 cm (1,25 bis 2,00 m).
+// Wanddicken 36,5 und 24 cm (n · 12,5 cm − 1 cm) sowie 30 und 17,5 cm (übliche Mauerwerksdicken), Balkonüberstand n · 12,5 cm (1,25 bis 2,00 m).
 // Tragsysteme: TRAGSYSTEME. Ein Kragarm ist ein Balkon über eine Außenwand hinaus: Überstand ü ab Außenkante Wand,
 // rechnerische Kragarmlänge l_K = ü + t / 2 ab Wandmitte (vgl. DIN EN 1992-1-1, 5.3.2.2: Kragarm l_eff = l_n + a;
 // Absprache 12.12.2026). Feld: wirksameStuetzweite mit den Wanddicken als Auflagertiefen.
@@ -1120,7 +1121,7 @@ function erzeugePruefungsaufgabe(einstellungen) {
 // ==========================================================================
 // Vorbemessung Holzbau für den Projektunterricht (Modul 9 Pfette und Stützen, Modul 10 Stütze unter Wind)
 // Beispiel: offener Fahrradunterstand mit bis zu 20 Rädern. Didaktische Vordimensionierung zur groben
-// Einschätzung von Holzquerschnitten – keine geprüfte Statik. Getestet in tests/statik-core.test.js.
+// Einschätzung von Holzquerschnitten – keine geprüfte Statik. Getestet in tests/holzbau.test.js.
 // Einheiten: Längen in m (Querschnittsmaße in cm), Kräfte in kN, Flächenlasten in kN/m², Spannungen in N/mm².
 // ==========================================================================
 
