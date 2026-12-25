@@ -330,7 +330,7 @@
 
     <script src="labor.js?v=c06c709daa"></script>
     <script src="version.js?v=5.2"></script>
-    <script src="statik-core.js?v=c1b7bc099a"></script>
+    <script src="statik-core.js?v=c122080937"></script>
     <script>
         const canvas = document.getElementById('vectorCanvas');
         const ctx = canvas.getContext('2d');
@@ -552,12 +552,14 @@
             let correctCount = 0;
             const detailLines = [];
             checks.forEach(([inputId, fbId, real, label, unit]) => {
-                const inputVal = parseFloat(document.getElementById(inputId).value);
+                const roh = document.getElementById(inputId).value;
+                const inputVal = parseFloat(roh);
                 const fb = document.getElementById(fbId);
-                const tolerance = Math.max(1.5, Math.abs(real) * 0.03);
-                // Winkel: 359,5° und 0° bzw. −30° und 330° meinen dieselbe Richtung
-                const abweichung = unit === '°' ? winkelAbstand(inputVal, real) : Math.abs(inputVal - real);
-                const ok = !isNaN(inputVal) && abweichung <= tolerance;
+                // Toleranz 3 %, mindestens 1,5 kN bzw. 1,5° (Ablesen aus der Zeichnung, Ausnahme von pruefeWert-Standard).
+                // Winkel: 359,5° und 0° bzw. −30° und 330° meinen dieselbe Richtung → kleinsten Abstand prüfen
+                const ok = unit === '°'
+                    ? roh.trim() !== '' && pruefeWert(real + winkelAbstand(inputVal, real), real, 0.03, 1.5)
+                    : pruefeWert(roh, real, 0.03, 1.5);
                 fb.innerText = ok ? '✅' : '❌';
                 if (ok) correctCount++;
                 const sep = unit === '°' ? '' : ' '; // Winkelgrad ohne Leerzeichen

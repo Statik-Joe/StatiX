@@ -293,7 +293,7 @@
                                 <span id="fb_nachweis" class="text-lg"></span>
                             </div>
                         </div>
-                        <p class="text-xs text-slate-500">Rundungstoleranz 2 %.</p>
+                        <p class="text-xs text-slate-500">Rundungstoleranz 2 %, mindestens 0,05.</p>
                         <button id="btnCheck5" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                             Prüfen
                         </button>
@@ -314,7 +314,7 @@
 
     <script src="labor.js?v=c06c709daa"></script>
     <script src="version.js?v=5.2"></script>
-    <script src="statik-core.js?v=c1b7bc099a"></script>
+    <script src="statik-core.js?v=c122080937"></script>
     <script>
         const canvas = document.getElementById('qsCanvas');
         const ctx = canvas.getContext('2d');
@@ -823,9 +823,8 @@
             let correctCount = 0;
             const detailLines = [];
             numChecks.forEach(([inputId, fbId, real, label, unit, digits]) => {
-                const val = parseFloat(document.getElementById(inputId).value);
-                const tolerance = Math.max(Math.abs(real) * 0.02, 0.05); // 2 % Rundungstoleranz
-                const ok = !isNaN(val) && Math.abs(val - real) <= tolerance;
+                const roh = document.getElementById(inputId).value, val = parseFloat(roh);
+                const ok = pruefeWert(roh, real);   // 2 %, mindestens 0,05
                 document.getElementById(fbId).innerText = ok ? '✅' : '❌';
                 if (ok) correctCount++;
                 detailLines.push(`${label}: eingegeben ${isNaN(val) ? '—' : fmt(val) + ' ' + unit} / richtig ${fmt(real, digits)} ${unit} ${ok ? '✅' : '❌'}`);

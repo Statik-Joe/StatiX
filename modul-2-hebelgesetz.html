@@ -249,7 +249,7 @@
 
     <script src="labor.js?v=c06c709daa"></script>
     <script src="version.js?v=5.2"></script>
-    <script src="statik-core.js?v=c1b7bc099a"></script>
+    <script src="statik-core.js?v=c122080937"></script>
     <script>
         // System Status
         const G = ERDBESCHLEUNIGUNG;   // 9,81 m/s² (statik-core.js)
@@ -399,9 +399,10 @@
         function checkAnswer() {
             if (taskAnswer === null || document.getElementById('btnCheck2').disabled) return;
             document.getElementById('btnCheck2').disabled = true;   // gleiche Aufgabe nur einmal werten
-            const userVal = parseFloat(document.getElementById('check_x2').value);
-            const tolerance = Math.max(0.15, taskAnswer * 0.03);
-            const isCorrect = !isNaN(userVal) && Math.abs(userVal - taskAnswer) <= tolerance;
+            const roh = document.getElementById('check_x2').value;
+            const userVal = parseFloat(roh);
+            // Toleranz 3 %, mindestens 0,15 m (Nachbarwert im 0,1-m-Raster zählt mit; Ausnahme vom pruefeWert-Standard)
+            const isCorrect = pruefeWert(roh, taskAnswer, 0.03, 0.15);
 
             // Sitzungsprotokoll für Export (vor dem Verändern von x1/m1/m2 durch die nächste Aufgabe)
             sessionLog2.push({

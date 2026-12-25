@@ -522,6 +522,15 @@ test('Eingaben prüfen: 2 % Toleranz, mindestens 0,05, Dezimalkomma erlaubt', ()
     assert.ok(pruefeWert(0.04, 0));
     assert.ok(!pruefeWert('', 1));
     assert.ok(!pruefeWert('abc', 1));
+    // leere Eingabe ist nie richtig, auch wenn das Ergebnis 0 ist (Number('') wäre 0)
+    assert.ok(!pruefeWert('', 0));
+    assert.ok(!pruefeWert('   ', 0));
+    assert.ok(!pruefeWert(null, 0));
+    assert.ok(pruefeWert(' 2,5 ', 2.5));
+    // Ausnahmen: Modul 1 (3 %, mindestens 1,5) und Modul 2 (3 %, mindestens 0,15 m)
+    assert.ok(pruefeWert('41,4', 40, 0.03, 1.5) && !pruefeWert('41,6', 40, 0.03, 1.5));   // 1,5 > 3 % von 40 = 1,2
+    assert.ok(pruefeWert('100', 103, 0.03, 1.5) && !pruefeWert('99,8', 103, 0.03, 1.5));  // 3 % von 103 = 3,09
+    assert.ok(pruefeWert('2,15', 2.0, 0.03, 0.15) && !pruefeWert('2,2', 2.0, 0.03, 0.15));
 });
 
 test('Aufgabengenerator: 400 Aufgaben aller Arten sind lösbar und im Gleichgewicht', () => {

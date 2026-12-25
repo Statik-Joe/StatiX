@@ -722,9 +722,13 @@ function rechenwegEinfeldtraeger(system) {
     };
 }
 
-// Eingabe prüfen: richtig, wenn höchstens 2 % (mindestens absTol) vom richtigen Wert entfernt
+// Eingabe prüfen: richtig, wenn höchstens 2 % (mindestens absTol) vom richtigen Wert entfernt.
+// Standard in allen Übungen 2 %, mindestens 0,05 (Absprache 09.12.2026). Ausnahmen (Absprache 25.12.2026):
+// Modul 1 3 %, mindestens 1,5 kN bzw. 1,5° (Ablesen aus der Zeichnung), Modul 2 3 %, mindestens 0,15 m (0,1-m-Raster).
+// Leere Eingabe zählt als falsch (nicht als 0). Dezimalkomma ist erlaubt.
 function pruefeWert(eingabe, soll, relTol = 0.02, absTol = 0.05) {
-    const v = typeof eingabe === 'string' ? Number(eingabe.replace(',', '.')) : eingabe;
+    if (eingabe === null || eingabe === undefined || (typeof eingabe === 'string' && eingabe.trim() === '')) return false;
+    const v = typeof eingabe === 'string' ? Number(eingabe.trim().replace(',', '.')) : eingabe;
     if (typeof v !== 'number' || !Number.isFinite(v)) return false;
     return Math.abs(v - soll) <= Math.max(relTol * Math.abs(soll), absTol);
 }
