@@ -73,13 +73,14 @@ Die Tests prüfen den gemeinsamen Statik-Rechenkern gegen bekannte Tabellenwerte
    - `tailwind.min.css`
    - `labor.css` und `labor.js`
    - `statik-core.js`
+   - `qrcode.js` (QR-Code in Modul 8)
    - `version.js`
 3. Den Ausgabeordner als ZIP komprimieren. `node_modules`, Git-Dateien, `src`, `tests`, `tools` und Build-Konfigurationen werden für den Unterricht nicht benötigt.
 4. Das ZIP testweise entpacken und `index.html` sowie jedes Modul öffnen. Prüfen, dass alle Seiten und Styles geladen werden und die gewünschten Browser lokale Fortschritte speichern können.
 
 Optional können die Weiterleitungsseiten `modul-3-statik-einfeldtraeger.html`, `modul-4-diagramme-zuordnen.html`, `modul-5-spannungsnachweis.html` und `modul-6-durchlauftraeger.html` mitkopiert werden. Sie leiten alte Lesezeichen aus Labor 2.x auf die neuen Modulnummern weiter.
 
-Alle oben aufgeführten Laufzeitdateien müssen im selben Verzeichnis liegen. Nach Änderungen an `labor.css`, `labor.js`, `statik-core.js` oder `tailwind.min.css` `npm run cache` ausführen, damit Browser keine veralteten Dateien aus dem Cache laden. Bei Änderungen an Tailwind-Klassen `npm run build:css` ausführen und `tailwind.min.css` mit ins Paket aufnehmen.
+Alle oben aufgeführten Laufzeitdateien müssen im selben Verzeichnis liegen. Nach Änderungen an `labor.css`, `labor.js`, `statik-core.js`, `tailwind.min.css` oder `qrcode.js` `npm run cache` ausführen, damit Browser keine veralteten Dateien aus dem Cache laden. Bei Änderungen an Tailwind-Klassen `npm run build:css` ausführen und `tailwind.min.css` mit ins Paket aufnehmen.
 
 ## Roadmap
 

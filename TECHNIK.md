@@ -12,6 +12,7 @@ Statische Seiten ohne Server und ohne Build-Schritt zur Laufzeit. Jede Seite lä
 | `statik-core.js` | **gemeinsamer Rechenkern** aller Module – jede Rechnung steht nur hier |
 | `labor.js` | Darstellung: `fmt()` (Dezimalkomma, kaufmännisch gerundet), `fillTextSub()` (Indizes im Canvas), `drawSupport()` (Auflagersymbole), `schichtFlaeche()` (Schraffuren im Deckenschnitt), `responsiveCanvas()`, Präsentationsmodus, Vollbild, `exportProtocol()`, `initLearningProgress()` (lokaler Fortschritt) |
 | `labor.css` | Modulfarben, Kopfzeile, Layout der Projektwerkzeuge (`vb-…`) |
+| `qrcode.js` | QR-Code-Erzeugung für Modul 8 (qrcode-generator 1.4.4, MIT, unverändert übernommen) |
 | `tailwind.min.css` | erzeugt aus `src/tailwind.css` (`npm run build:css`), nie von Hand bearbeiten |
 | `version.js` | einzige Stelle für Versionen und Stand aller Module |
 | `index.html` | Startseite mit Kacheln |
@@ -30,7 +31,7 @@ Jedes Modul hat `<body data-modul="N">`, eine Kopfzeile mit `.lab-back` und `.la
 | 5 Diagramme zuordnen | `berechneTraeger`, `erhoeheQuizPunktestand` |
 | 6 Spannungsnachweis | `querschnittswerte`, `biegespannung`, `spannungsnachweis`, `bemessungsfestigkeit` (`WERKSTOFFE_EC`, `KMOD`), `uebungsmomentSpannung`, `leseMomentAusModul4`, `pruefeWert` |
 | 7 Durchlaufträger | `berechneDurchlauftraeger`, `feldmomente`, `biegelinie`, `momentenNullpunkte`, `diagrammStellen`, `pruefeWert` |
-| 8 Prüfungsaufgaben | `erzeugePruefungsaufgabe` (mit `erzeugeDeckenaufgabe`, `erzeugeTragsituation`, `wirksameStuetzweite`), `aufgabencode`, `leseAufgabencode`, `zufallsgenerator`, `rechenwegEinfeldtraeger`, `diagrammStellen`, `pruefeWert` |
+| 8 Prüfungsaufgaben | `erzeugePruefungsaufgabe` (mit `erzeugeDeckenaufgabe`, `erzeugeTragsituation`, `wirksameStuetzweite`), `aufgabencode`, `leseAufgabencode`, `klassenLink`, `zufallsgenerator`, `rechenwegEinfeldtraeger`, `diagrammStellen`, `pruefeWert` |
 | 9 Pfette und Stützen | `schneelastBoden`, `bemessePfette`, `bemesseStuetzeVertikal`, `knickbeiwertHolz` (`HOLZ_VB`, `HOLZBAU_VB`, `DACHEINDECKUNGEN_VB`, `SCHNEELASTZONEN`) |
 | 10 Stütze unter Wind | `windSystem`, `windMitHoehe`, `windLasten`, `windHorizontal`, `windNachweis`, `windMomentKragstuetze`, `windBeideRichtungen`, `windWahl` (`WINDZONEN_QP`, `WIND_DACH_CF`, `WAND_CPNET`, `WIND_LASTFAELLE`, `WIND_VB`) |
 
@@ -45,7 +46,7 @@ Jedes Modul hat `<body data-modul="N">`, eine Kopfzeile mit `.lab-back` und `.la
 | 3 → 4 | `modul-4-…?g=…&q=…&L=…&gk=…&qk=…&bem=1` | g_d, q_d [kN/m] als q₁, q₂ über die ganze Stützweite; g_k, q_k nur zur Anzeige; `bem=1` = Bemessungswerte |
 | 4 → 6 | `modul-6-…?M=…&Ed=1` | \|M\|max [kNm], 2 Nachkommastellen; `Ed=1` nur bei Bemessungswerten |
 | 9 → 10 | `modul-10-…?von=9&…` | Eingaben des Fahrradunterstands |
-| Modul 8 | `?code=…` | Aufgabencode (Einstellungen + Startwert, mit Prüfzeichen) |
+| Modul 8 | `?code=…` | Aufgabencode (Einstellungen + Startwert, mit Prüfzeichen); Link und QR-Code für die Klasse aus `klassenLink` – online auf dieselbe Seite, offline auf `PAGES_ADRESSE` |
 
 Ungültige Werte werden verworfen, die Seite startet dann normal. Modul 6 zeigt einen Hinweis, wenn das übergebene Moment nicht zum gewählten Verfahren passt (M_Ed bei zulässigen Spannungen oder charakteristisches M bei Eurocode).
 
@@ -92,7 +93,7 @@ Zufallsaufgaben werden verworfen, wenn sie nicht eindeutig sind (z. B. V = 0 zwi
 npm ci              # einmalig, nur für Tailwind
 npm test            # alle Tests (node --test)
 npm run build:css   # nach neuen Tailwind-Klassen
-npm run cache       # nach Änderungen an labor.js, labor.css, statik-core.js, tailwind.min.css
+npm run cache       # nach Änderungen an labor.js, labor.css, statik-core.js, tailwind.min.css, qrcode.js
 ```
 
 - **Cache-Schutz:** `npm run cache` (`tools/cache-version.js`) setzt in allen Seiten `?v=` hinter den gemeinsamen Dateien auf eine Prüfsumme des Inhalts. `version.js?v=` ist die Gesamtversion. Ohne das mischt GitHub Pages am Handy neue Seiten mit alten Skripten → „Script error“ und leere Zeichnungen. `npm test` meldet einen vergessenen Lauf.

@@ -1,5 +1,5 @@
-// Cache-Schutz: setzt in allen HTML-Seiten die Angabe ?v=… hinter labor.js, labor.css, statik-core.js und
-// tailwind.min.css auf eine Prüfsumme des aktuellen Dateiinhalts. Ändert sich eine Datei, ändert sich ihre
+// Cache-Schutz: setzt in allen HTML-Seiten die Angabe ?v=… hinter labor.js, labor.css, statik-core.js,
+// tailwind.min.css und qrcode.js auf eine Prüfsumme des aktuellen Dateiinhalts. Ändert sich eine Datei, ändert sich ihre
 // Adresse, und kein Browser (auch nicht am Handy über GitHub Pages) mischt eine neue Seite mit einer alten,
 // zwischengespeicherten Skriptdatei. Genau das kann sonst „Script error“ und leere Zeichnungen auslösen.
 //
@@ -11,7 +11,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..');
-const DATEIEN = ['labor.js', 'labor.css', 'statik-core.js', 'tailwind.min.css'];
+const DATEIEN = ['labor.js', 'labor.css', 'statik-core.js', 'tailwind.min.css', 'qrcode.js'];
 
 function pruefsumme(datei) {
     return crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, datei))).digest('hex').slice(0, 10);

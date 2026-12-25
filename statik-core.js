@@ -873,6 +873,19 @@ function leseAufgabencode(eingabe) {
     return { teil, deckenart, regel: PRUEFUNG_REGELN[e], seed };
 }
 
+// Gleiche Aufgabe für die ganze Klasse (Modul 8): Adresse mit ?code=… für Link und QR-Code.
+// ort = window.location. Läuft die Seite im Netz (http/https), zeigt der Link auf genau diese Seite. In der
+// Offline-Fassung (file://) führt er zur Fassung auf GitHub Pages; dort lässt sich der Code auch eintippen.
+// Rückgabe { url, online } oder null bei ungültigem Code. Der Code wird in die Schreibweise „ABC-DEF“ gebracht.
+const PAGES_ADRESSE = 'https://statik-joe.github.io/StatiX/';
+function klassenLink(code, ort) {
+    const c = leseAufgabencode(code);
+    if (!c) return null;
+    const online = !!ort && (ort.protocol === 'http:' || ort.protocol === 'https:');
+    const basis = online ? ort.origin + ort.pathname : PAGES_ADRESSE + 'modul-8-pruefungsaufgaben.html';
+    return { url: basis + '?code=' + aufgabencode(c), online };
+}
+
 // Wirksame Stützweite l_eff [m] aus der lichten Weite l_n und den Auflagertiefen t₁, t₂ [m]:
 //   regel 'auflager': l_eff = l_n + a₁ + a₂ mit a = t / 2 (wie im Unterricht; nach DIN EN 1992-1-1, 5.3.2.2,
 //                     gilt a = min(h / 2; t / 2) – die Aufgaben „Nur wirksame Stützweite“ haben deshalb immer t ≤ h.
@@ -1637,6 +1650,8 @@ if (typeof module !== 'undefined' && module.exports) {
         PRUEFUNG_REGELN,
         aufgabencode,
         leseAufgabencode,
+        PAGES_ADRESSE,
+        klassenLink,
         wirksameStuetzweite,
         erzeugeDeckenaufgabe,
         erzeugeTragsituation,

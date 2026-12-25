@@ -22,7 +22,7 @@ const LABOR_VERSION = {
         5: { version: '1.15', stand: '2026-12-12' },   // Diagramme zuordnen, bis Labor 2.2 Modul 4
         6: { version: '1.15', stand: '2026-12-25' },   // Spannungsnachweis, bis Labor 2.2 Modul 5
         7: { version: '1.9',  stand: '2026-12-25' },   // Durchlaufträger (Selbstlernmodul), bis Labor 2.2 Modul 6
-        8: { version: '1.3',  stand: '2026-12-13' },   // Prüfungsaufgaben (Aufgabengenerator), neu in Labor 4.0
+        8: { version: '1.4',  stand: '2026-12-25' },   // Prüfungsaufgaben (Aufgabengenerator), neu in Labor 4.0
         9: { version: '1.2',  stand: '2026-12-25' },   // Pfette und Stützen (Projekt Fahrradunterstand), neu in Labor 5.0
         10: { version: '1.2', stand: '2026-12-25' }    // Stütze unter Wind (Projekt Fahrradunterstand), neu in Labor 5.0
     }

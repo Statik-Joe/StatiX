@@ -53,7 +53,9 @@ const {
     linkModul4AusModul3,
     leseLastenAusModul3,
     linkModul6AusModul4,
-    leseMomentAusModul4
+    leseMomentAusModul4,
+    klassenLink,
+    PAGES_ADRESSE
 } = require('../statik-core.js');
 
 const nah = (ist, soll, tol = 0.02) =>
@@ -1051,6 +1053,34 @@ test('Aufgabencode: alle Einstellungen und Startwerte kommen unverändert zurüc
     assert.equal(PRUEFUNG_TEILE.length, 7);
     assert.equal(PRUEFUNG_TEILE[6], 'grundriss');
     assert.equal(CODE_STARTWERTE, Math.floor(Math.pow(32, 5) / 42));
+});
+
+test('Gleiche Aufgabe für die Klasse: Link mit ?code=…, online auf dieselbe Seite, offline zu GitHub Pages; QR-Code entsteht ohne Internet', () => {
+    const code = aufgabencode({ teil: 'komplett', deckenart: 'holz', regel: 'auflager', seed: 4711 });
+    const klein = code.toLowerCase().replace('-', ' ');
+    // offline (file://): Fassung auf GitHub Pages
+    const off = klassenLink(klein, { protocol: 'file:', origin: 'null', pathname: '/home/x/modul-8-pruefungsaufgaben.html' });
+    assert.equal(off.url, PAGES_ADRESSE + 'modul-8-pruefungsaufgaben.html?code=' + code);
+    assert.equal(off.online, false);
+    assert.equal(klassenLink(code).online, false);                         // ohne Ortsangabe wie offline
+    // online: genau diese Seite (auch localhost oder ein Schulserver)
+    const on = klassenLink(code, { protocol: 'http:', origin: 'http://localhost:8000', pathname: '/modul-8-pruefungsaufgaben.html' });
+    assert.equal(on.url, 'http://localhost:8000/modul-8-pruefungsaufgaben.html?code=' + code);
+    assert.equal(on.online, true);
+    // der Link führt zur selben Aufgabe zurück
+    assert.deepEqual(leseAufgabencode(new URL(off.url).searchParams.get('code')), leseAufgabencode(code));
+    assert.equal(klassenLink('ABC-DEF'), null);                             // falsches Prüfzeichen
+    // QR-Code (qrcode.js): Version 5 (37 × 37 Module) reicht für die Adresse, Suchmuster in den Ecken
+    const qrcode = require('../qrcode.js');
+    const q = qrcode(0, 'M');
+    q.addData(off.url);
+    q.make();
+    assert.ok(q.getModuleCount() >= 21 && q.getModuleCount() <= 41);
+    const n = q.getModuleCount();
+    for (const [r, c] of [[0, 0], [0, n - 7], [n - 7, 0]]) {                // äußerer Ring der drei Suchmuster dunkel
+        for (let i = 0; i < 7; i++) assert.ok(q.isDark(r, c + i) && q.isDark(r + 6, c + i) && q.isDark(r + i, c) && q.isDark(r + i, c + 6));
+        assert.ok(!q.isDark(r + 1, c + 1) && q.isDark(r + 3, c + 3));
+    }
 });
 
 test('Wirksame Stützweite: l_eff = l_n + t₁/2 + t₂/2 bzw. 1,05 · l_n', () => {
