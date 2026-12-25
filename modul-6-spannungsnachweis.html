@@ -314,7 +314,7 @@
 
     <script src="labor.js?v=c06c709daa"></script>
     <script src="version.js?v=5.2"></script>
-    <script src="statik-core.js?v=c122080937"></script>
+    <script src="statik-core.js?v=0597c5cdb4"></script>
     <script>
         const canvas = document.getElementById('qsCanvas');
         const ctx = canvas.getContext('2d');
@@ -881,9 +881,9 @@
         // Übergabe aus Modul 4 erst NACH dem Wiederherstellen des gespeicherten Stands anwenden.
         // Sonst überschreibt bei aktivem „Fortschritt speichern“ der alte gespeicherte Regler das
         // übergebene Moment, während der Hinweis noch den übergebenen Wert nennt.
-        const params = new URLSearchParams(window.location.search);
-        const mParam = momentParameterwert(params.get('M'));
-        const mIstEd = params.get('Ed') === '1';
+        const uebergabe = leseMomentAusModul4(window.location.search);   // statik-core.js
+        const mParam = uebergabe.M;
+        const mIstEd = uebergabe.ed;
         if (mParam !== null) setMoment(mParam);
 
         // Hinweis zum übernommenen Moment – passt es zum gewählten Verfahren?

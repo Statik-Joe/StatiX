@@ -18,7 +18,7 @@ const LABOR_VERSION = {
         1: { version: '1.14', stand: '2026-12-25' },   // Kräfteaddition & Vektoren
         2: { version: '1.13', stand: '2026-12-25' },   // Hebelgesetz & Drehmoment
         3: { version: '1.7',  stand: '2026-12-25' },   // Lastannahme für Decken
-        4: { version: '1.22', stand: '2026-12-12' },   // Schnittgrößen (Einfeldträger), bis Labor 2.2 Modul 3
+        4: { version: '1.23', stand: '2026-12-25' },   // Schnittgrößen (Einfeldträger), bis Labor 2.2 Modul 3
         5: { version: '1.15', stand: '2026-12-12' },   // Diagramme zuordnen, bis Labor 2.2 Modul 4
         6: { version: '1.15', stand: '2026-12-25' },   // Spannungsnachweis, bis Labor 2.2 Modul 5
         7: { version: '1.9',  stand: '2026-12-25' },   // Durchlaufträger (Selbstlernmodul), bis Labor 2.2 Modul 6

@@ -733,6 +733,41 @@ function pruefeWert(eingabe, soll, relTol = 0.02, absTol = 0.05) {
     return Math.abs(v - soll) <= Math.max(relTol * Math.abs(soll), absTol);
 }
 
+// ==========================================================================
+// Übergaben zwischen den Modulen (Adressparameter), getestet in tests/statik-core.test.js
+// ==========================================================================
+// Modul 3 → 4: modul-4-statik-einfeldtraeger.html?g=…&q=…&L=…&gk=…&qk=…&bem=1
+//   g, q: Streckenlasten in kN/m (Bemessungswerte g_d, q_d, wenn bem = 1), L: Stützweite in m,
+//   gk, qk: charakteristische Werte zur Anzeige der Herkunft. Werte auf 3 Nachkommastellen gerundet.
+// Modul 4 → 6: modul-6-spannungsnachweis.html?M=…&Ed=1 – |M|max in kNm (2 Nachkommastellen), Ed = 1 bei Bemessungswerten.
+const rundeUebergabe = x => Math.round(x * 1000) / 1000;
+
+function linkModul4AusModul3(last, L) {
+    return `modul-4-statik-einfeldtraeger.html?g=${rundeUebergabe(last.gdStrecke)}&q=${rundeUebergabe(last.qdStrecke)}&L=${rundeUebergabe(L)}` +
+        `&gk=${rundeUebergabe(last.gStrecke)}&qk=${rundeUebergabe(last.qStrecke)}&bem=1`;
+}
+
+// Liest die Übergabe aus Modul 3 (search = window.location.search). Rückgabe { g, q, L, gk, qk, bem } oder null,
+// wenn keine Lasten übergeben wurden oder ein Wert ungültig ist (g, q 0 … 1000 kN/m, L 1 … 30 m).
+function leseLastenAusModul3(search) {
+    const p = new URLSearchParams(search || '');
+    if (!p.has('g') && !p.has('q')) return null;
+    const zahl = name => (p.has(name) ? Number(p.get(name)) : NaN);
+    const g = zahl('g'), q = p.has('q') ? zahl('q') : 0, L = zahl('L');
+    if (!istImWertebereich(g, 0, 1000) || !istImWertebereich(q, 0, 1000) || !istImWertebereich(L, 1, 30)) return null;
+    return { g, q, L, gk: zahl('gk'), qk: zahl('qk'), bem: p.get('bem') === '1' };
+}
+
+function linkModul6AusModul4(M, bemessung) {
+    return 'modul-6-spannungsnachweis.html?M=' + momentParameterwert(Math.abs(M)) + (bemessung ? '&Ed=1' : '');
+}
+
+// Liest die Übergabe aus Modul 4. Rückgabe { M (kNm, ≥ 0, gerundet) oder null, ed (true = Bemessungsmoment) }.
+function leseMomentAusModul4(search) {
+    const p = new URLSearchParams(search || '');
+    return { M: momentParameterwert(p.get('M')), ed: p.get('Ed') === '1' };
+}
+
 // Zufällige Übungsaufgabe. Lasten sind Bemessungswerte E_d (Streckenlast) bzw. F_d (Einzellast).
 // rnd: Zufallsfunktion wie Math.random (für Tests austauschbar).
 // Arten: 'gleichlast', 'gleichlast-einzellast', 'kragarm' (Kragarm links oder rechts, Gleichlast über alles),
@@ -1615,6 +1650,10 @@ if (typeof module !== 'undefined' && module.exports) {
         zerlegeKraft,
         istImWertebereich,
         momentParameterwert,
+        linkModul4AusModul3,
+        leseLastenAusModul3,
+        linkModul6AusModul4,
+        leseMomentAusModul4,
         erhoeheQuizPunktestand,
         addiereKraefte,
         winkelAusKomponenten,

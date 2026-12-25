@@ -358,7 +358,7 @@
 
     <script src="labor.js?v=c06c709daa"></script>
     <script src="version.js?v=5.2"></script>
-    <script src="statik-core.js?v=c122080937"></script>
+    <script src="statik-core.js?v=0597c5cdb4"></script>
     <script>
         const baustoff = id => LAST_BAUSTOFFE.find(b => b.id === id) || LAST_BAUSTOFFE[LAST_BAUSTOFFE.length - 1];
         const nutzung = kat => NUTZLASTEN.find(n => n.kat === kat) || NUTZLASTEN[1];
@@ -1001,11 +1001,8 @@
             if (gruen && decke.schichten.some(s => s.id.startsWith('substrat'))) hinweise.push('Substrat und Drainage sind wassergesättigt angesetzt – so verlangen es die FLL-Dachbegrünungsrichtlinien für die Statik.');
             document.getElementById('r_hinweis').innerHTML = hinweise.join('<br>');
 
-            // Übergabe an Modul 4: Bemessungswerte g_d und q_d, dazu g_k und q_k zur Anzeige der Herkunft
-            const runde = x => Math.round(x * 1000) / 1000;
-            document.getElementById('btnZuModul4').href =
-                `modul-4-statik-einfeldtraeger.html?g=${runde(r.gdStrecke)}&q=${runde(r.qdStrecke)}&L=${runde(decke.L)}` +
-                `&gk=${runde(r.gStrecke)}&qk=${runde(r.qStrecke)}&bem=1`;
+            // Übergabe an Modul 4: Bemessungswerte g_d und q_d, dazu g_k und q_k zur Anzeige der Herkunft (statik-core.js)
+            document.getElementById('btnZuModul4').href = linkModul4AusModul3(r, decke.L);
         }
 
         const zahl = id => parseFloat(document.getElementById(id).value);

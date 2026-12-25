@@ -37,7 +37,7 @@ To-do-Liste der Code-Prüfung (Rechenkern, Einheitlichkeit, Handy). Reihenfolge 
 
 ### Danach
 
-- [ ] **Testsuite** um die Referenzfälle der Prüfung ergänzen (Einfeldträger-Sonderfälle, Modul 1/2/6, Übergaben Modul 3 → 4 → 6)
+- [x] **Testsuite** um Referenzfälle ergänzt: Einfeldträger-Sonderfälle (Teilstreckenlasten, Last über dem Auflager, zwei symmetrische Lasten, Überlagerung), Modul 1/2/6 (Quadranten, Gleichgewicht, zulässige Spannungen, k_mod ständig), Übergabekette Modul 3 → 4 → 6 mit Prüfung 2026 B. Die Übergaben stehen dafür jetzt im Rechenkern (`linkModul4AusModul3`, `leseLastenAusModul3`, `linkModul6AusModul4`, `leseMomentAusModul4`) – Modul 4 Version 1.23 / Labor 5.2
 - [ ] **Technische Dokumentation** (Aufbau, Formeln je Modul, Vorzeichen und Einheiten, Build, Tests, bekannte Grenzen, Regeln für künftige Änderungen)
 
 ## Geplant
